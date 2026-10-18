@@ -1,13 +1,13 @@
 {
-    "version": "2.9.1",
+    "version": "2.9.2",
     "description": "Supply-chain scanner. Flags malicious install code, typosquats, and shady provenance across your dependencies and your OS packages. Repo-reputation scoring, known-CVE intel, no telemetry.",
     "homepage": "https://github.com/mlab-sh/postmortem",
     "license": "Apache-2.0",
     "architecture": {
         "64bit": {
-  "url": "https://github.com/mlab-sh/postmortem/releases/download/v2.9.1/postmortem-2.9.1-x86_64-pc-windows-msvc.zip",
-  "hash": "c956fe6ed77c673291d9edb8c1964c38dfb2bae956ea6b3a46aa670fe14fa581",
-  "extract_dir": "postmortem-2.9.1-x86_64-pc-windows-msvc"
+  "url": "https://github.com/mlab-sh/postmortem/releases/download/v2.9.2/postmortem-2.9.2-x86_64-pc-windows-msvc.zip",
+  "hash": "fd5d62831a0048c0bae7f9f19a449a1a32f53b75ed3e3b55a274ff14c20b0b41",
+  "extract_dir": "postmortem-2.9.2-x86_64-pc-windows-msvc"
         }
     },
     "bin": "postmortem.exe",
