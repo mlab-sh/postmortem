@@ -179,6 +179,8 @@ jobs:
         if: contains(matrix.target, 'linux-gnu')
         run: |
           cargo install cargo-generate-rpm --locked
+          # cargo-generate-rpm only treats -o as a directory when it exists.
+          mkdir -p rpm-out
           cargo generate-rpm --target "${{ matrix.target }}" -o rpm-out/
           FILE=$(ls rpm-out/*.rpm)
           echo "file=${FILE}" >> "$GITHUB_OUTPUT"
