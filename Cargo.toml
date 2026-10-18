@@ -1,6 +1,6 @@
 [package]
 name = "postmortem"
-version = "2.9.1"
+version = "2.9.2"
 edition = "2024"
 description = "Supply-chain scanner. Flags malicious install code, typosquats, and shady provenance across your dependencies and your OS packages."
 license = "Apache-2.0"
@@ -28,6 +28,22 @@ assets = [
     ["README.md", "usr/share/doc/postmortem/README.md", "644"],
     ["LICENSE", "usr/share/doc/postmortem/copyright", "644"],
 ]
+
+# RPM packaging for the dnf/zypper repo at https://pkg.mlab.sh/rpm. With
+# --target, cargo-generate-rpm reads target/<triple>/release/ instead of
+# target/release/. auto-req is off because it would run ldd on the aarch64
+# cross build; glibc >= 2.34 is the floor `$auto` computes for the .deb above.
+[package.metadata.generate-rpm]
+summary = "Supply-chain scanner for your dependencies and your OS packages"
+assets = [
+    { source = "target/release/postmortem", dest = "/usr/bin/postmortem", mode = "755" },
+    { source = "README.md", dest = "/usr/share/doc/postmortem/README.md", mode = "644", doc = true },
+    { source = "LICENSE", dest = "/usr/share/licenses/postmortem/LICENSE", mode = "644" },
+]
+auto-req = "no"
+
+[package.metadata.generate-rpm.requires]
+glibc = ">= 2.34"
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }

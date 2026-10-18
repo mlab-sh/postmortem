@@ -111,6 +111,17 @@ The signing key fingerprint is `717894BC C0E057E4 F9BBF3CA C0E287DD 9609A065` �
 with `gpg --show-keys --with-fingerprint /etc/apt/keyrings/postmortem.asc` before trusting
 the repository.
 
+**dnf / zypper** (Fedora, RHEL, Rocky, Alma, openSUSE)
+
+```bash
+sudo curl -fsSL https://pkg.mlab.sh/rpm/mlab.repo -o /etc/yum.repos.d/mlab.repo
+sudo dnf install postmortem
+```
+
+Same signing key as apt: dnf asks you to confirm fingerprint
+`717894BC C0E057E4 F9BBF3CA C0E287DD 9609A065` on first install. On openSUSE, use
+`sudo zypper addrepo https://pkg.mlab.sh/rpm/mlab.repo && sudo zypper install postmortem`.
+
 **Prebuilt binary**: a tarball per target — a zip on Windows — on the
 [releases page](https://github.com/mlab-sh/postmortem/releases), for macOS,
 Linux and Windows on x86_64, plus arm64 on macOS and Linux.

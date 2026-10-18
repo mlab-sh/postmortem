@@ -5,6 +5,18 @@ All notable changes to postmortem are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v2.9.2]
+
+### Added
+
+- **RPM packages for Fedora, RHEL, Rocky, Alma and openSUSE.** Every release
+  now ships signed `x86_64` and `aarch64` `.rpm` files, published in the dnf /
+  zypper repository at <https://pkg.mlab.sh/rpm>
+  (`sudo curl -fsSL https://pkg.mlab.sh/rpm/mlab.repo -o /etc/yum.repos.d/mlab.repo`),
+  signed with the same key as the apt repository. They are also attached to the
+  GitHub release.
+
+
 ## [v2.9.1]
 
 ### Changed

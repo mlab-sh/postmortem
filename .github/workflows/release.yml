@@ -171,6 +171,26 @@ jobs:
           name: ${{ steps.deb.outputs.artifact }}
           path: ${{ steps.deb.outputs.file }}
 
+      # RPM packages, for the dnf/zypper repository at https://pkg.mlab.sh/rpm.
+      # Uploaded unsigned: mlab-sh/apt signs them, so the GPG key lives in one
+      # repository only.
+      - name: Build .rpm
+        id: rpm
+        if: contains(matrix.target, 'linux-gnu')
+        run: |
+          cargo install cargo-generate-rpm --locked
+          cargo generate-rpm --target "${{ matrix.target }}" -o rpm-out/
+          FILE=$(ls rpm-out/*.rpm)
+          echo "file=${FILE}" >> "$GITHUB_OUTPUT"
+          echo "artifact=postmortem-rpm-${{ matrix.target }}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload .rpm artifact
+        if: contains(matrix.target, 'linux-gnu')
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.rpm.outputs.artifact }}
+          path: ${{ steps.rpm.outputs.file }}
+
   release:
     name: Publish release + package manifests
     needs: [version, build]
@@ -186,7 +206,7 @@ jobs:
       - name: Flatten artifacts
         run: |
           mkdir -p dist
-          find artifacts \( -name '*.tar.gz' -o -name '*.zip' -o -name '*.deb' \) -exec cp {} dist/ \;
+          find artifacts \( -name '*.tar.gz' -o -name '*.zip' -o -name '*.deb' -o -name '*.rpm' \) -exec cp {} dist/ \;
           ls -la dist
 
       - name: Compute sha256 hashes
@@ -288,13 +308,13 @@ jobs:
           sed -i 's/^          //' bucket/postmortem.json
           cat bucket/postmortem.json
 
-      # ---- apt repository (https://apt.mlab.sh) ---------------------------
-      # The index is shared by every mlab tool and lives in mlab-sh/apt: this
-      # job only drops the .deb files into the R2 pool. The bucket's event
-      # notification on pool/*.deb triggers mlab-sh/apt's sync workflow, which
-      # hashes them, rebuilds and signs dists/. The pool objects are immutable
-      # per version.
-      - name: Upload .deb to the apt pool
+      # ---- apt + rpm repositories (apt.mlab.sh / pkg.mlab.sh) -------------
+      # The indexes are shared by every mlab tool and live in mlab-sh/apt: this
+      # job only drops the packages into R2. The bucket's event notifications
+      # (pool/*.deb, rpm/incoming/*.rpm) trigger mlab-sh/apt's sync workflow,
+      # which signs the .rpm files and rebuilds and signs both indexes. The
+      # pool objects are immutable per version.
+      - name: Upload packages to the repositories
         env:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -304,13 +324,16 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${R2_ACCESS_KEY_ID}" ]; then
-            echo "::warning::R2_ACCESS_KEY_ID unset - skipping the apt pool upload"
+            echo "::warning::R2_ACCESS_KEY_ID unset - skipping the package upload"
             exit 0
           fi
           aws s3 cp dist/ s3://apt-mlab-sh/pool/main/p/postmortem/ \
             --recursive --exclude '*' --include '*.deb' \
             --endpoint-url "$ENDPOINT" \
             --cache-control "public, max-age=31536000, immutable"
+          aws s3 cp dist/ s3://apt-mlab-sh/rpm/incoming/ \
+            --recursive --exclude '*' --include '*.rpm' \
+            --endpoint-url "$ENDPOINT"
 
       - name: Commit updated packaging metadata
         run: |
@@ -334,3 +357,4 @@ jobs:
             dist/*.tar.gz
             dist/*.zip
             dist/*.deb
+            dist/*.rpm
