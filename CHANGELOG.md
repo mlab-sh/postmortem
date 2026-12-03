@@ -5,6 +5,41 @@ All notable changes to postmortem are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v2.9.3]
+
+### Added
+
+- **The dependencies' own code is scanned for Rust, Go, Ruby, PHP and Perl,
+  not only npm and PyPI.** Each `(name, version)` of the lockfile is mapped to
+  the directory that holds exactly that release — `~/.cargo/registry/src`
+  (`CARGO_HOME`) and git checkouts, the Go module cache (`GOMODCACHE` /
+  `GOPATH`, case-escaped paths), gem directories (`BUNDLE_PATH` and
+  `.bundle/config`, `GEM_HOME`/`GEM_PATH`, `~/.gem`, rbenv, asdf, Homebrew and
+  system Ruby), `vendor/`, Carton's `local/` — and only those are read, never
+  the whole cache. No tool is run to find them. IOC, obfuscation,
+  sensitive-API and behaviour run over that code, and findings are named after
+  the package instead of `<project>` (which also fixes PHP and Go `vendor/`
+  findings, previously all attributed to the project).
+- **Install-time code for those ecosystems**: a crate's `build.rs` (or
+  `package.build`) and proc-macros, a gem's `ext/**/extconf.rb`, a Composer
+  plugin (`"type": "composer-plugin"`). They are ordinary, so — as with
+  `setup.py` — one is reported only when it reaches for the network or for
+  credentials (High, Critical with more), or pairs two weaker signals (shell,
+  base64, eval: Medium). Shown by `scan`, `audit` and `scripts`.
+- `why --blast` now answers "runtime only" instead of "unknown" for a Rust, Go,
+  Ruby, PHP or Perl package whose code is on disk, per package rather than per
+  project.
+- This content scan is a fast, offline first pass. For a broader and more
+  detailed scan of source code, use [inkdex](https://inkdex.mlab.sh).
+
+### Fixed
+
+- **IPv6 false positives on code.** `DFA::DEAD`, `dfa::DFA` and `"12::34"`
+  parse as compressed IPv6 addresses; letter-only candidates are now dropped,
+  and only global unicast (`2000::/3`) and IPv4-mapped addresses are reported.
+  On this repository's 178 crates it removed 115 such findings.
+
+
 ## [v2.9.2]
 
 ### Added

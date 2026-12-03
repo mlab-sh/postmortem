@@ -31,7 +31,7 @@ pub(crate) fn run_why(args: cli::WhyArgs) -> Result<()> {
         };
         // Whether the dependencies' own code was on disk decides between "no
         // install hook" and "could not check" — see `blast::Trigger::Unknown`.
-        let code_scanned = analyze::scans_dependency_code(&detected);
+        let code_scanned = analyze::scans_dependency_code(&detected, &deps, Some(&args.package));
         let Some(b) = blast::analyze(&deps, &findings, &args.package, code_scanned) else {
             anyhow::bail!("{} is not in the dependency graph", args.package);
         };

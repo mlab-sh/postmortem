@@ -7,6 +7,7 @@ pub mod image_config;
 pub mod image_secrets;
 pub mod ide_hooks;
 pub mod install_hooks;
+pub mod installed;
 pub mod ioc;
 pub mod obfuscation;
 pub mod sensitive_api;
@@ -19,7 +20,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::detect::Detected;
-use crate::model::{Category, Dependency, Finding};
+use crate::model::{Category, Dependency, Ecosystem, Finding};
 use crate::ui::Ui;
 
 pub use util::Lang;
@@ -47,42 +48,41 @@ pub fn drop_test_iocs(findings: Vec<Finding>, allow_test_files: bool, base: &Pat
         .collect()
 }
 
-/// Is the *dependencies'* own code on disk to be analyzed?
+/// Is the *dependencies'* own code on disk to be analyzed — any of them, or
+/// with `pkg`, that one?
 ///
-/// Most ecosystems keep dependencies outside the project — Rust in
-/// `~/.cargo/registry`, Ruby in the bundle path, Go in the module cache — so a
-/// scan of those reads the project's own source and nothing else. Node is the
-/// exception when `node_modules` is present, and PHP when `vendor/` is committed.
+/// Node reads `node_modules` and Python a virtualenv's `site-packages`; Rust,
+/// Go, Ruby, PHP and Perl read each package's own directory, wherever
+/// [`installed::locate`] finds it (`~/.cargo/registry/src`, the Go module
+/// cache, a gem directory, `vendor/`, Carton's `local/`). The other ecosystems
+/// keep compiled artefacts, or nothing, so their code is never read.
 ///
 /// Callers that draw conclusions *about a dependency* need this: with no code to
 /// read, "we found no install hook" means "we could not look", and reporting the
 /// two the same way would invent a clean result. Mirrors [`plan`].
-pub fn scans_dependency_code(detected: &[Detected]) -> bool {
-    detected.iter().any(|d| match d {
-        Detected::Node { node_modules, .. } => node_modules.is_some(),
-        Detected::Python { site_packages, .. } => site_packages.is_some(),
-        // Composer vendors in-tree; the walk covers it when it is there.
-        Detected::Php { root, .. } => root.join("vendor").is_dir(),
-        Detected::Go { root, .. } => root.join("vendor").is_dir(),
-        Detected::Rust { .. }
-        | Detected::Ruby { .. }
-        | Detected::Java { .. }
-        | Detected::Dotnet { .. }
-        | Detected::Cocoapods { .. }
-        | Detected::Swift { .. }
-        | Detected::Dart { .. }
-        | Detected::Elixir { .. }
-        | Detected::Conan { .. }
-        | Detected::Vcpkg { .. }
-        | Detected::Scala { .. }
-        | Detected::Clojure { .. }
-        | Detected::Haskell { .. }
-        | Detected::R { .. }
-        | Detected::Perl { .. }
-        | Detected::Julia { .. }
-        | Detected::Deno { .. }
-        | Detected::Conda { .. } => false,
-    })
+pub fn scans_dependency_code(
+    detected: &[Detected],
+    deps: &[Dependency],
+    pkg: Option<&str>,
+) -> bool {
+    let whole = |eco: Ecosystem| {
+        detected.iter().any(|d| match d {
+            Detected::Node { node_modules, .. } => eco == Ecosystem::Node && node_modules.is_some(),
+            Detected::Python { site_packages, .. } => {
+                eco == Ecosystem::Python && site_packages.is_some()
+            }
+            _ => false,
+        })
+    };
+    let found = installed::locate(detected, deps, &installed::Env::from_process());
+    deps.iter()
+        .filter(|d| pkg.is_none_or(|p| d.name == p))
+        .any(|d| {
+            whole(d.ecosystem)
+                || found
+                    .iter()
+                    .any(|i| i.ecosystem == d.ecosystem && i.name == d.name)
+        })
 }
 
 /// A boxed analyzer invocation that appends its findings to the shared vec.
@@ -313,6 +313,7 @@ fn run_plan(
     only: Option<&str>,
 ) -> Vec<Finding> {
     let sources = crate::lifecycle::Sources::from_deps(deps);
+    let found = installed::locate(detected, deps, &installed::Env::from_process());
     // One listing per project root, shared by every step under it.
     let mut roots: Vec<&Path> = Vec::new();
     for d in detected {
@@ -329,16 +330,18 @@ fn run_plan(
         .collect();
     let steps: Vec<Step> = plan(detected, &sources, &listings)
         .into_iter()
+        .chain(plan_installed(detected, &found, only))
         .filter(|s| s.hooks || !hooks_only)
         .collect();
     let total = steps.len();
 
     let bar = ui.bar_ticks(total as u64, "gochi analyzing", crate::gochi::SCANNING);
     // Steps run concurrently, so the label is the one that just finished.
-    let findings = run_steps(steps, |label| {
+    let mut findings = run_steps(steps, |label| {
         bar.step(label);
         bar.inc();
     });
+    attribute(&mut findings, &found);
     let findings = one_per_host(findings);
     bar.done(format!(
         "analyzed {total} unit(s) — {} finding(s)",
@@ -346,6 +349,93 @@ fn run_plan(
     ));
 
     findings
+}
+
+/// The steps over [`installed::locate`]'s directories: the content pass over
+/// those outside the project (the root walk already reads `vendor/` and
+/// `local/`), and the install-time code checks over all of them. With `only`,
+/// just that package's directories, wherever they are — the narrowed root
+/// listing keeps only `node_modules`/`site-packages` files.
+fn plan_installed<'a>(
+    detected: &[Detected],
+    found: &'a [installed::DepDir],
+    only: Option<&str>,
+) -> Vec<Step<'a>> {
+    let mine: Vec<&installed::DepDir> = found
+        .iter()
+        .filter(|d| only.is_none_or(|p| d.name == p))
+        .collect();
+    let mut steps = Vec::new();
+    for lang in [Lang::Rust, Lang::Go, Lang::Ruby, Lang::Php, Lang::Perl] {
+        let roots: Vec<PathBuf> = mine
+            .iter()
+            .filter(|d| d.lang == lang)
+            .filter(|d| only.is_some() || !detected.iter().any(|r| d.path.starts_with(r.root())))
+            .map(|d| d.path.clone())
+            .collect();
+        if roots.is_empty() {
+            continue;
+        }
+        let label = match lang {
+            Lang::Rust => "rust · dependency code (cargo registry)",
+            Lang::Go => "go · dependency code (module cache)",
+            Lang::Ruby => "ruby · dependency code (installed gems)",
+            Lang::Php => "php · dependency code (vendor)",
+            _ => "perl · dependency code (local)",
+        };
+        steps.push(Step::new(label, move |f| {
+            let roots: Vec<&Path> = roots.iter().map(PathBuf::as_path).collect();
+            let files: Vec<PathBuf> = util::walk_files(&roots)
+                .into_iter()
+                .filter(|p| lang.matches(p))
+                .collect();
+            content_pass(&files, f, lang, true);
+        }));
+    }
+    let of = |lang: Lang| -> Vec<&'a installed::DepDir> {
+        mine.iter().copied().filter(|d| d.lang == lang).collect()
+    };
+    let (rust, ruby, php) = (of(Lang::Rust), of(Lang::Ruby), of(Lang::Php));
+    if !rust.is_empty() {
+        steps.push(Step::hooks(
+            "rust · build scripts / proc-macros",
+            move |f| install_hooks::scan_cargo(&rust, f),
+        ));
+    }
+    if !ruby.is_empty() {
+        steps.push(Step::hooks(
+            "ruby · native-extension configure",
+            move |f| install_hooks::scan_gems(&ruby, f),
+        ));
+    }
+    if !php.is_empty() {
+        steps.push(Step::hooks("php · composer plugins", move |f| {
+            install_hooks::scan_composer_plugins(&php, f)
+        }));
+    }
+    steps
+}
+
+/// Name the findings in a located dependency directory after that dependency.
+/// The analyzers only recognise `node_modules/` and `site-packages/` paths and
+/// call everything else `<project>`.
+fn attribute(findings: &mut [Finding], found: &[installed::DepDir]) {
+    if found.is_empty() {
+        return;
+    }
+    for f in findings.iter_mut().filter(|f| f.dependency == "<project>") {
+        let Some(loc) = f.location.as_deref() else {
+            continue;
+        };
+        // `path:line` — a trailing all-digit field is the line, not the path.
+        let path = match loc.rsplit_once(':') {
+            Some((p, n)) if !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) => p,
+            _ => loc,
+        };
+        if let Some(d) = found.iter().find(|d| d.contains(Path::new(path))) {
+            f.dependency = d.name.clone();
+        }
+    }
 }
 
 /// Keep one embedded URL / domain finding per (package, host): the IOC is the
@@ -467,8 +557,8 @@ fn plan<'a>(
                 }
             }
             Detected::Rust { root, .. } => {
-                // Rust deps live in ~/.cargo/registry — we don't scan that by default;
-                // we scan the project's own src/ for sensitive APIs as a courtesy.
+                // The project's own src/; the crates themselves are read from
+                // ~/.cargo/registry by `plan_installed`.
                 // (`join` here so the closure owns a `PathBuf` independent of `root`.)
                 let src = root.join("src");
                 if src.is_dir() {
@@ -479,9 +569,8 @@ fn plan<'a>(
                 }
             }
             Detected::Ruby { root, .. } => {
-                // Gems aren't vendored in-repo (they live in the bundle path), so —
-                // like Rust — we scan the project's own Ruby source for sensitive
-                // primitives, IOCs, and obfuscation.
+                // The project's own Ruby (and an in-repo `vendor/bundle`); gems
+                // installed elsewhere are read by `plan_installed`.
                 steps.push(Step::new(
                     "ruby · ioc/obfuscation/sensitive-api",
                     move |f| scan_content(list, root, f, Lang::Ruby),
@@ -497,9 +586,9 @@ fn plan<'a>(
                 ));
             }
             Detected::Go { root, .. } => {
-                // Go has no install-time hooks; modules live in the module cache
-                // or a committed vendor/ tree. We scan the project's own source
-                // (and vendor/ if present) for sensitive APIs, IOCs, obfuscation.
+                // Go has no install-time hooks. The project's own source and a
+                // committed vendor/ tree; the module cache is read by
+                // `plan_installed`.
                 steps.push(Step::new("go · ioc/obfuscation/sensitive-api", move |f| {
                     scan_content(list, root, f, Lang::Go)
                 }));
@@ -702,5 +791,27 @@ mod tests {
             drop_test_iocs(vec![f], false, std::path::Path::new("")).len(),
             1
         );
+    }
+
+    #[test]
+    fn findings_in_a_located_directory_are_named_after_its_package() {
+        let dep = installed::DepDir {
+            name: "acme/log".into(),
+            version: "1.0.0".into(),
+            ecosystem: Ecosystem::Php,
+            path: PathBuf::from("/p/vendor/acme/log"),
+            lang: Lang::Php,
+        };
+        let mut f = vec![
+            ioc("/p/vendor/acme/log/src/A.php:12"),
+            ioc("/p/vendor/acme/logger/src/A.php:12"),
+            ioc("/p/src/Own.php:3"),
+        ];
+        for x in &mut f {
+            x.dependency = "<project>".into();
+        }
+        attribute(&mut f, &[dep]);
+        let names: Vec<&str> = f.iter().map(|x| x.dependency.as_str()).collect();
+        assert_eq!(names, ["acme/log", "<project>", "<project>"]);
     }
 }

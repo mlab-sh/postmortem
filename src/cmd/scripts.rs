@@ -31,7 +31,7 @@ pub(crate) fn run_scripts(args: cli::ScriptsArgs) -> Result<()> {
     }
     // What those scripts do: needs the code, which may not be there.
     let findings = analyze::run_install_hooks(&detected, &deps, &ui);
-    let code_scanned = analyze::scans_dependency_code(&detected);
+    let code_scanned = analyze::scans_dependency_code(&detected, &deps, None);
     let approvals = scripts::read_approvals(&root);
     let report = scripts::build(&deps, &with_scripts, &approvals, &findings, code_scanned);
     if args.json || args.webhook.is_some() {

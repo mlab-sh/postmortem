@@ -79,9 +79,13 @@ it as the limit would be the dangerous mistake.
 
 ### "unknown" is a real answer
 
-Most ecosystems keep dependencies outside the project — Rust in
-`~/.cargo/registry`, Ruby in the bundle path, Go in the module cache — so a
-lockfile-only scan reads none of their code:
+Node and Python read `node_modules` / a virtualenv; Rust, Go, Ruby, PHP and
+Perl read the package's own directory in `~/.cargo/registry`, the Go module
+cache, a gem directory, `vendor/` or Carton's `local/` (see
+[Source-code scanning](Source-Code-Scanning#where-dependency-code-is-found)).
+When that directory is not on disk — the project was never built or installed
+on this machine — or for the ecosystems that keep only compiled artefacts
+(Java, .NET, Swift, …), nothing of the package's code is read:
 
 ```
 runs  unknown — dependency code not on disk, so not checked

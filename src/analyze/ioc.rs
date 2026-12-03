@@ -376,6 +376,13 @@ pub fn scan_text(path: &Path, text: &str, out: &mut Vec<Finding>) {
         if explicit_hextets(candidate) < 2 {
             continue;
         }
+        // `DFA::DEAD`, `dfa::DFA`: two all-hex identifiers around `::` are
+        // still a valid compressed address. A routable one (2000::/3, or an
+        // IPv4-mapped tail) always carries a decimal digit; a path never needs
+        // one, so letters alone are code.
+        if !candidate.bytes().any(|b| b.is_ascii_digit()) {
+            continue;
+        }
         // RFC-valid?
         let Ok(addr) = Ipv6Addr::from_str(candidate) else {
             continue;
@@ -622,16 +629,19 @@ fn is_noteworthy_ipv4(a: &Ipv4Addr) -> bool {
 /// IPv6 analogue of `is_noteworthy_ipv4`: drop the non-routable ranges that
 /// turn up in dual-stack stubs and IP-matching test fixtures — unspecified,
 /// loopback, multicast, the `2001:db8::/32` documentation prefix (RFC 3849),
-/// link-local (`fe80::/10`), and unique-local (`fc00::/7`).
+/// link-local (`fe80::/10`), and unique-local (`fc00::/7`) — and everything
+/// outside global unicast (`2000::/3`), the only space IANA allocates, except an
+/// IPv4-mapped address (`::ffff:a.b.c.d`). `12::34` and `9::` (chrono's
+/// `"12::34"` time-parsing tests) are valid syntax and unroutable.
 fn is_noteworthy_ipv6(a: &Ipv6Addr) -> bool {
     if a.is_unspecified() || a.is_loopback() || a.is_multicast() {
         return false;
     }
     let s = a.segments();
+    let ipv4_mapped = s[..5] == [0; 5] && s[5] == 0xffff;
+    let global_unicast = (s[0] & 0xe000) == 0x2000;
     let documentation = s[0] == 0x2001 && s[1] == 0x0db8;
-    let link_local = (s[0] & 0xffc0) == 0xfe80;
-    let unique_local = (s[0] & 0xfe00) == 0xfc00;
-    !(documentation || link_local || unique_local)
+    (global_unicast && !documentation) || ipv4_mapped
 }
 
 /// True when a domain-shaped match is really source code — a member access or
@@ -979,6 +989,18 @@ mod tests {
         assert!(
             !details(&fs).contains(&"embedded IPv6 address"),
             "turbofish must not be flagged as IPv6: {fs:#?}"
+        );
+    }
+
+    #[test]
+    fn rejects_all_letter_paths_as_ipv6() {
+        // aho-corasick's `dfa.rs`: hex-only identifiers on both sides of `::`.
+        let fs = scan(
+            r#"if sid == DFA::DEAD { return; } let d: dfa::DFA = x; Bad::Face; p("12::34"); q("09:00::");"#,
+        );
+        assert!(
+            !details(&fs).contains(&"embedded IPv6 address"),
+            "letter-only paths must not be flagged as IPv6: {fs:#?}"
         );
     }
 

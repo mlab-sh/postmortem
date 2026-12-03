@@ -139,41 +139,9 @@ impl Listing {
     /// vendored and dot-directory code is exactly what we want. Files over
     /// [`MAX_FILE_BYTES`] are left out.
     pub fn walk(root: &Path) -> Listing {
-        /// A worker's finds, handed over when the walker drops its visitor.
-        struct Local<'s> {
-            found: Vec<PathBuf>,
-            sink: &'s Mutex<Vec<PathBuf>>,
-        }
-        impl Drop for Local<'_> {
-            fn drop(&mut self) {
-                self.sink.lock().unwrap().append(&mut self.found);
-            }
-        }
-
-        let sink = Mutex::new(Vec::new());
-        WalkBuilder::new(root)
-            .hidden(false)
-            .follow_links(false)
-            .standard_filters(false) // include node_modules, ignore .gitignore — we WANT vendored code
-            .threads(std::thread::available_parallelism().map_or(4, |n| n.get()))
-            .build_parallel()
-            .run(|| {
-                let mut local = Local {
-                    found: Vec::new(),
-                    sink: &sink,
-                };
-                Box::new(move |entry| {
-                    if let Some(p) = entry.ok().as_ref().and_then(readable_file) {
-                        local.found.push(p);
-                    }
-                    WalkState::Continue
-                })
-            });
-        let mut files = sink.into_inner().unwrap();
-        files.sort_unstable();
         Listing {
             root: root.to_path_buf(),
-            files,
+            files: walk_files(&[root]),
             only: None,
         }
     }
@@ -187,7 +155,55 @@ impl Listing {
         self.only = Some(pkg.to_string());
         self
     }
+}
 
+/// Every readable file under any of `roots` (a root may be a file), sorted, in
+/// one parallel walk — a few hundred small cache directories cost one walker,
+/// not one each. Same rules as [`Listing::walk`].
+pub fn walk_files(roots: &[&Path]) -> Vec<PathBuf> {
+    /// A worker's finds, handed over when the walker drops its visitor.
+    struct Local<'s> {
+        found: Vec<PathBuf>,
+        sink: &'s Mutex<Vec<PathBuf>>,
+    }
+    impl Drop for Local<'_> {
+        fn drop(&mut self) {
+            self.sink.lock().unwrap().append(&mut self.found);
+        }
+    }
+
+    let Some((first, rest)) = roots.split_first() else {
+        return Vec::new();
+    };
+    let mut builder = WalkBuilder::new(first);
+    for r in rest {
+        builder.add(r);
+    }
+    let sink = Mutex::new(Vec::new());
+    builder
+        .hidden(false)
+        .follow_links(false)
+        .standard_filters(false) // include node_modules, ignore .gitignore — we WANT vendored code
+        .threads(std::thread::available_parallelism().map_or(4, |n| n.get()))
+        .build_parallel()
+        .run(|| {
+            let mut local = Local {
+                found: Vec::new(),
+                sink: &sink,
+            };
+            Box::new(move |entry| {
+                if let Some(p) = entry.ok().as_ref().and_then(readable_file) {
+                    local.found.push(p);
+                }
+                WalkState::Continue
+            })
+        });
+    let mut files = sink.into_inner().unwrap();
+    files.sort_unstable();
+    files
+}
+
+impl Listing {
     pub fn root(&self) -> &Path {
         &self.root
     }
