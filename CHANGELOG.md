@@ -14,6 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ureq/2.12.1` (vuln.mlab.sh, the Arch Security Tracker, the vcpkg baseline)
   send it too. Nothing else is added: no identifier, no usage data.
 
+### Fixed
+
+- **OIDs reported as IPv4 addresses.** `1.3.6.1.5.5.7.3.1` matched as
+  `1.3.6.1`; four numbers taken from a longer dotted number are now dropped.
+  An OID of exactly four numbers (`2.5.4.3`) cannot be told from an address and
+  is still reported.
+
 ### Security
 
 - Updated `rustls`, `rustls-webpki`, `webpki-roots`, `serde_json`, `url` and

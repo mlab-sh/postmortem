@@ -332,6 +332,7 @@ pub fn scan_text(path: &Path, text: &str, out: &mut Vec<Finding>) {
         if in_url(m.start())
             || comments.at(m.start())
             || welded_to_non_ascii(text, m.start(), m.end())
+            || in_longer_dotted_number(text, m.start(), m.end())
         {
             continue;
         }
@@ -592,6 +593,16 @@ fn welded_to_non_ascii(text: &str, start: usize, end: usize) -> bool {
     let word = |c: char| !c.is_ascii() && c.is_alphanumeric();
     text[..start].chars().next_back().is_some_and(word)
         || text[end..].chars().next().is_some_and(word)
+}
+
+/// Whether an IPv4 match is a slice of a longer dotted number: an OID
+/// (`1.3.6.1.5.5.7.3.1`), which crypto bindings hold by the hundred, or a
+/// five-part version. A trailing dot or `.com` is not a further number.
+fn in_longer_dotted_number(text: &str, start: usize, end: usize) -> bool {
+    let b = text.as_bytes();
+    let digit = |i: usize| b.get(i).is_some_and(u8::is_ascii_digit);
+    (start >= 2 && b[start - 1] == b'.' && digit(start - 2))
+        || (b.get(end) == Some(&b'.') && digit(end + 1))
 }
 
 fn is_ident_byte(c: u8) -> bool {
@@ -1032,8 +1043,24 @@ mod tests {
 
     #[test]
     fn finds_public_ipv4() {
-        let fs = scan(r#"const c2 = "45.77.12.34";"#);
-        assert!(details(&fs).contains(&"embedded IPv4 address"), "{fs:#?}");
+        for src in [
+            r#"const c2 = "45.77.12.34";"#,
+            r#"const c2 = "45.77.12.34:8080";"#,
+            r#"log("beacon to 45.77.12.34.");"#,
+            r#"const c2 = "45.77.12.34.nip.io";"#,
+            "45.77.12.34",
+        ] {
+            let fs = scan(src);
+            assert!(details(&fs).contains(&"embedded IPv4 address"), "{src}: {fs:#?}");
+        }
+    }
+
+    #[test]
+    fn rejects_oids_as_ipv4() {
+        let fs = scan(
+            r#"a = "1.3.6.1.5.5.7.3.1"; b = "1.3.6.1.4.1.311.2.1.12"; c = "2.5.29.37.0"; d = "1.2.840.113549.1.9.16.3";"#,
+        );
+        assert!(!details(&fs).contains(&"embedded IPv4 address"), "{fs:#?}");
     }
 
     #[test]
