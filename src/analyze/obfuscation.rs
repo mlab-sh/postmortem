@@ -132,6 +132,16 @@ fn needles(lang: Lang) -> &'static [&'static str] {
             ".eval(",
             "defineClass(",
         ],
+        Lang::DotNet => &[
+            "FromBase64String",
+            "Assembly.Load(",
+            "Reflection.Emit",
+            "CSharpCodeProvider",
+            "CSharpScript",
+            "VirtualAlloc",
+            "VirtualProtect",
+            "GetDelegateForFunctionPointer",
+        ],
         Lang::Rust => &[
             "include_bytes!",
             "transmute",
@@ -307,6 +317,29 @@ pub fn scan_text(path: &Path, text: &str, out: &mut Vec<Finding>, lang: Lang) {
                 signals.push("defineClass");
             }
         }
+        Lang::DotNet => {
+            // The usual loader decodes an assembly and loads it from memory, or
+            // copies shellcode into executable pages. Each step alone has
+            // ordinary uses (plugins, mocks, interop), so all are weak.
+            if has("FromBase64String") {
+                signals.push("base64/codecs decode");
+            }
+            if has("Assembly.Load(") {
+                signals.push("Assembly.Load()");
+            }
+            if has("Reflection.Emit") {
+                signals.push("Reflection.Emit");
+            }
+            if has("CSharpCodeProvider") || has("CSharpScript") {
+                signals.push("runtime compilation");
+            }
+            if has("VirtualAlloc")
+                || has("VirtualProtect")
+                || has("GetDelegateForFunctionPointer")
+            {
+                signals.push("rwx memory");
+            }
+        }
         Lang::Rust => {
             // No eval; obfuscation leans on embedded blobs, type-punning, and asm.
             // All weak on their own — corroborated by the generic entropy/blob
@@ -445,6 +478,9 @@ fn is_weak_signal(s: &str) -> bool {
             | "transmute"
             | "inline asm"
             | "rwx memory"
+            | "Assembly.Load()"
+            | "Reflection.Emit"
+            | "runtime compilation"
             | "pack/unpack"
             | "string.char"
     )
@@ -455,6 +491,26 @@ fn is_weak_signal(s: &str) -> bool {
 fn looks_minified(text: &str) -> bool {
     let banner = text.starts_with("/*!") || text.contains("//# sourceMappingURL=");
     banner && text.lines().any(|l| l.len() > 2000)
+}
+
+#[cfg(test)]
+mod dotnet_tests {
+    use super::*;
+
+    /// One step alone is ordinary .NET; decoding then loading is a loader.
+    #[test]
+    fn only_a_combination_is_reported() {
+        let scan = |code: &str| {
+            let mut out = Vec::new();
+            let text = format!("namespace Acme.Tools;\npublic static class Entry {{\n  {code}\n}}\n");
+            scan_text(Path::new("Entry.cs"), &text, &mut out, Lang::DotNet);
+            out
+        };
+        assert!(scan("static object P(string n) => Assembly.Load(n);").is_empty());
+        assert!(scan("static byte[] D(string s) => Convert.FromBase64String(s);").is_empty());
+        let f = scan("static void R(string s) => Assembly.Load(Convert.FromBase64String(s));");
+        assert_eq!(f[0].severity, Severity::Medium);
+    }
 }
 
 #[cfg(test)]

@@ -9,7 +9,7 @@ use crate::color::Paint;
 use crate::model::Severity;
 
 /// The tallied inputs to the verdict.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct AuditSummary {
     pub ecosystems: Vec<String>,
     pub total_deps: usize,
@@ -21,6 +21,8 @@ pub struct AuditSummary {
     pub low: usize,
     /// Graph diagnostics (incompleteness signals).
     pub diagnostics: usize,
+    /// Ecosystems with no package code read by the malware scan.
+    pub code_not_scanned: Vec<String>,
     // --online reputation (None unless --online).
     pub risk: Option<u8>,
     pub high_deps: usize,
@@ -68,6 +70,7 @@ pub fn to_json(s: &AuditSummary, root: &str, gate_tripped: Option<bool>) -> serd
             "low": s.low,
         },
         "diagnostics": s.diagnostics,
+        "code_not_scanned": s.code_not_scanned,
         // `null` distinguishes "not checked" from "checked, found none" — the
         // whole point of the layer being opt-in.
         "reputation": s.risk.map(|r| serde_json::json!({
@@ -95,6 +98,7 @@ pub fn grade(s: &AuditSummary) -> Grade {
     let warn = s.medium > 0
         || s.low > 0
         || s.diagnostics > 0
+        || !s.code_not_scanned.is_empty()
         || s.vulns.unwrap_or(0) > 0
         || s.high_deps > 0
         || s.sus_deps > 0
@@ -110,6 +114,11 @@ fn reason(s: &AuditSummary, g: Grade) -> &'static str {
             "a high-severity vulnerability is present"
         }
         Grade::Critical => "a high-risk dependency is present",
+        Grade::Warn
+            if grade(&AuditSummary { code_not_scanned: Vec::new(), ..s.clone() }) == Grade::Clean =>
+        {
+            "nothing found, but some dependency code was not scanned"
+        }
         Grade::Warn => "review the flagged items below",
         Grade::Clean => "no malicious code, known vulnerabilities, or high-risk dependencies",
     }
@@ -140,7 +149,12 @@ pub fn render(s: &AuditSummary, root_label: &str) {
     // malware (static scan)
     let mal_total = s.critical + s.high_findings + s.medium + s.low;
     if mal_total == 0 {
-        row("malware", &"none".green().to_string());
+        let none = if s.code_not_scanned.is_empty() {
+            "none".green()
+        } else {
+            "none in the code that was scanned".yellow()
+        };
+        row("malware", &none.to_string());
     } else {
         let sev = format!(
             "{} critical · {} high · {} medium · {} low",
@@ -153,6 +167,15 @@ pub fn render(s: &AuditSummary, root_label: &str) {
             val.yellow().to_string()
         };
         row("malware", &colored);
+    }
+
+    if !s.code_not_scanned.is_empty() {
+        row(
+            "not scanned",
+            &format!("{} package code", s.code_not_scanned.join(", "))
+                .yellow()
+                .to_string(),
+        );
     }
 
     if s.diagnostics > 0 {
@@ -255,6 +278,18 @@ mod tests {
             }),
             Grade::Critical
         );
+    }
+
+    #[test]
+    fn unread_package_code_is_not_clean() {
+        let s = AuditSummary {
+            code_not_scanned: vec!["dotnet".into()],
+            ..Default::default()
+        };
+        assert_eq!(grade(&s), Grade::Warn);
+        assert!(reason(&s, Grade::Warn).contains("not scanned"));
+        let s = AuditSummary { medium: 1, ..s };
+        assert!(reason(&s, Grade::Warn).contains("flagged"));
     }
 
     #[test]

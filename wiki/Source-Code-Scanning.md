@@ -31,6 +31,7 @@ or suspicious code. They power [`scan`](Scan) and the deep audit of
 | PHP | `php` | yes | yes | yes |
 | Go | `go` | yes | yes | yes |
 | Java / Kotlin | `java kt` | yes | yes | yes |
+| C# / F# / Visual Basic | `cs csx fs fsx vb` | yes | yes | yes |
 | C / C++ | `c h cpp cc cxx hpp hh hxx` | yes | yes | yes |
 | Perl | `pl pm t` | yes | yes | yes |
 | Shell | `sh bash zsh ksh` | yes | yes | yes |
@@ -41,7 +42,7 @@ scripts, pacman `.install`, RPM scriptlets which are shell or Lua).
 
 Adding a language: extend that analyzer's `Lang` enum (extensions), plus the
 per-language patterns for Obfuscation and Sensitive-API. IOC needs only the
-extensions. Next candidates: C#, Swift, PowerShell.
+extensions. Next candidate: Swift.
 
 ## Test directories
 
@@ -79,13 +80,14 @@ manager was found), over specific directories:
 | Ruby | all three over the repo, and over each installed gem; `extconf.rb` |
 | PHP | all three over the repo, `vendor/` included; Composer plugins |
 | Perl | all three over the repo, Carton's `local/` included |
-| Java, C / C++ (Conan, vcpkg), Deno | all three over the repo only |
+| Java, .NET, C / C++ (Conan, vcpkg), Deno | all three over the repo only |
 
 ### Where dependency code is found
 
 Caches are shared by every project on the machine, so they are never walked
 whole: each `(name, version)` of the lockfile is turned into the one directory
-holding that release, and a package that is not there is simply not read. No
+holding that release, and a package that is not there is not read, which the
+report [says](Scan#code-that-was-not-scanned). No
 tool (`go env`, `gem env`, `bundle config`) is run.
 
 | Ecosystem | Looked up in |

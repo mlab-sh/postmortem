@@ -49,7 +49,13 @@ Needs `--online`, from deps.dev (version-pinned, SPDX). See [Licenses](Licenses)
 Through vuln.mlab.sh: `packages.lock.json` is uploaded as is; a project file
 alone is sent as its NuGet coordinates.
 
+## Source scanning
+
+The project's own C#, F# and Visual Basic is scanned. NuGet packages ship
+compiled assemblies, which are not read: `scan` and `audit` report them as
+[not scanned](Scan#code-that-was-not-scanned).
+
 ## Not covered yet
 
-- Source-code scanning of C# / F# (no content analyzer for those languages).
+- The code inside NuGet packages.
 - Typosquatting (no NuGet corpus).

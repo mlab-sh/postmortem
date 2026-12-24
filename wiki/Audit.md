@@ -33,8 +33,13 @@ grade, with a one-line reason.
 | Grade | When |
 | --- | --- |
 | **CRITICAL** | Malicious code detected (a Critical/High static finding), a High+ known vulnerability, or a high risk score (>= 70). |
-| **WARN** | Softer signals: Medium/Low static findings, graph diagnostics, any known vulnerability, high-risk / suspicious dependencies, or an elevated risk score (>= 40). |
+| **WARN** | Softer signals: Medium/Low static findings, graph diagnostics, an ecosystem whose package code was not scanned, any known vulnerability, high-risk / suspicious dependencies, or an elevated risk score (>= 40). |
 | **CLEAN** | None of the above. |
+
+The `not scanned` row names the ecosystems whose package code the malware scan
+could not read: nothing installed on this machine, or no analyzer for that kind
+of package. It holds the grade at WARN, which does not fail a build, and is
+`code_not_scanned` in the JSON.
 
 ## Exit codes and the gate
 

@@ -77,6 +77,17 @@ pub enum Ecosystem {
 }
 
 impl Ecosystem {
+    /// The ecosystems the `system` command and image scans read, as opposed to
+    /// a project's language packages.
+    pub fn is_os(self) -> bool {
+        use Ecosystem::*;
+        matches!(
+            self,
+            Brew | Pacman | Apt | Dnf | Nix | Apk | Winget | Msix | Choco | Scoop | Asep | Task
+                | Service | Job | Posture | Network | Arp
+        )
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Ecosystem::Node => "node",
@@ -325,7 +336,8 @@ pub struct Finding {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Diagnostic {
     pub ecosystem: String,
-    /// `parse_failed` | `flat_graph` | `replace_directive` | `scope_omitted`
+    /// `parse_failed` | `flat_graph` | `replace_directive` | `scope_omitted` |
+    /// `code_not_scanned`
     pub kind: String,
     pub message: String,
 }
@@ -338,6 +350,10 @@ pub const DIAG_SCOPE_OMITTED: &str = "scope_omitted";
 /// image reference resolved to, say. It belongs in the report, but it describes
 /// the run rather than a hole in it.
 pub const DIAG_INFO: &str = "info";
+
+/// The `kind` recording that the content analyzers read none of an ecosystem's
+/// package code, so "no findings" says nothing about those packages.
+pub const DIAG_CODE_NOT_SCANNED: &str = "code_not_scanned";
 
 impl Diagnostic {
     /// Does this diagnostic mean the graph is *unintentionally* incomplete?

@@ -121,7 +121,7 @@ When there is none, that is reported rather than passed off as an image with no
 packages:
 
 ```
-⚠ 1 graph diagnostic(s) — results may be incomplete
+⚠ 1 diagnostic(s) — results may be incomplete
   [dnf] os-layer-unread  running `rpm -qa` — is rpm installed on this machine?
 ```
 

@@ -580,7 +580,7 @@ pub fn render_diagnostics(diags: &[crate::model::Diagnostic]) {
     println!(
         "\n{}",
         format!(
-            "⚠ {} graph diagnostic(s) — results may be incomplete",
+            "⚠ {} diagnostic(s) — results may be incomplete",
             diags.len()
         )
         .yellow()

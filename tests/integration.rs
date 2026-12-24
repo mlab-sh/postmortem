@@ -1879,6 +1879,56 @@ fn audit_json_carries_the_verdict_and_its_reason() {
     assert_eq!(v["dependencies"]["total"], 2);
 }
 
+/// No analyzer reads NuGet assemblies, and `lock-bun` has no `node_modules`:
+/// neither may come back "clean".
+#[test]
+fn unread_dependency_code_is_never_clean() {
+    for (name, eco) in [("lock-dotnet", "dotnet"), ("lock-bun", "node")] {
+        let (exit, report) = scan_json(name, &[]);
+        assert_eq!(exit, 0, "a diagnostic is not a finding");
+        let diag = report["diagnostics"]
+            .as_array()
+            .and_then(|ds| ds.iter().find(|d| d["kind"] == "code_not_scanned"))
+            .unwrap_or_else(|| panic!("{name}: no code_not_scanned diagnostic"));
+        assert_eq!(diag["ecosystem"], eco);
+
+        let (_, out) = run(&["scan", fixture(name).to_str().unwrap(), "--no-deps"]);
+        assert!(!out.contains("clean — "), "{out}");
+        let v = json_of(&["audit", fixture(name).to_str().unwrap()]);
+        assert_eq!(v["verdict"], "warn");
+        assert_eq!(v["code_not_scanned"][0], eco);
+    }
+    let clean = fixture("clean-node");
+    let (_, out) = run(&["scan", clean.to_str().unwrap(), "--skip-analyze"]);
+    assert!(!out.contains("clean — "), "{out}");
+    // Installed packages were read: still clean.
+    let (_, report) = scan_json("clean-node", &[]);
+    assert!(report["diagnostics"].is_null(), "{report}");
+    let v = json_of(&["audit", fixture("clean-node").to_str().unwrap()]);
+    assert_eq!(v["verdict"], "clean");
+}
+
+/// The project's own C# is read, in a scan keyed off the NuGet lockfile.
+#[test]
+fn dotnet_scan_reads_the_projects_csharp() {
+    let dir = std::env::temp_dir().join(format!("pm-csharp-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::copy(
+        fixture("lock-dotnet").join("packages.lock.json"),
+        dir.join("packages.lock.json"),
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("Loader.cs"),
+        "var c = new WebClient();\nvar b = Convert.FromBase64String(c.DownloadString(u));\nAssembly.Load(b);\n",
+    )
+    .unwrap();
+    let v = json_of(&["scan", dir.to_str().unwrap()]);
+    std::fs::remove_dir_all(&dir).ok();
+    assert!(has_finding(&v, "<project>", "sensitive_api"), "{v}");
+    assert!(has_finding(&v, "<project>", "obfuscation"), "{v}");
+}
+
 #[test]
 fn audit_json_distinguishes_unchecked_layers_from_clean_ones() {
     // `null` means "not checked"; a zeroed object would claim we looked.

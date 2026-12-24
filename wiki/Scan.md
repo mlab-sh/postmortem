@@ -27,6 +27,21 @@ abuse) - **links only, no HTTP is made**.
 See [Source-code scanning](Source-Code-Scanning) for the full analyzer ×
 language coverage matrix.
 
+## Code that was not scanned
+
+No findings only means something where there was code to read. When none of an
+ecosystem's packages could be read, the scan says so instead of "clean", with a
+`code_not_scanned` diagnostic in the terminal, `--json` and `--html`:
+
+- the packages are not installed (no `node_modules`, no virtualenv, an empty
+  cargo registry or module cache) - install them and scan again;
+- postmortem has no analyzer for that ecosystem's packages: .NET, Java, Swift,
+  Dart, Elixir, Haskell, R, Julia, Conda, Conan, vcpkg, JSR. For .NET, Java and
+  C / C++ the project's own source is still scanned.
+
+When only some packages are missing (often builds for another platform), an
+`info` diagnostic gives the count. The exit code does not change.
+
 ## Options
 
 | Flag | Description |

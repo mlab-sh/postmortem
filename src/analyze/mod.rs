@@ -20,7 +20,9 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::detect::Detected;
-use crate::model::{Category, Dependency, Ecosystem, Finding};
+use crate::model::{
+    Category, DIAG_CODE_NOT_SCANNED, DIAG_INFO, Dependency, Diagnostic, Ecosystem, Finding,
+};
 use crate::ui::Ui;
 
 pub use util::Lang;
@@ -65,6 +67,17 @@ pub fn scans_dependency_code(
     deps: &[Dependency],
     pkg: Option<&str>,
 ) -> bool {
+    let read = code_on_disk(detected, deps);
+    deps.iter()
+        .filter(|d| pkg.is_none_or(|p| d.name == p))
+        .any(read)
+}
+
+/// Whether one dependency's own code is on disk, where the analyzers read it.
+fn code_on_disk<'a>(
+    detected: &'a [Detected],
+    deps: &[Dependency],
+) -> impl Fn(&Dependency) -> bool + 'a {
     let whole = |eco: Ecosystem| {
         detected.iter().any(|d| match d {
             Detected::Node { node_modules, .. } => eco == Ecosystem::Node && node_modules.is_some(),
@@ -74,15 +87,67 @@ pub fn scans_dependency_code(
             _ => false,
         })
     };
-    let found = installed::locate(detected, deps, &installed::Env::from_process());
-    deps.iter()
-        .filter(|d| pkg.is_none_or(|p| d.name == p))
-        .any(|d| {
-            whole(d.ecosystem)
-                || found
-                    .iter()
-                    .any(|i| i.ecosystem == d.ecosystem && i.name == d.name)
+    let found: HashSet<(&'static str, String)> =
+        installed::locate(detected, deps, &installed::Env::from_process())
+            .into_iter()
+            .map(|i| (i.ecosystem.as_str(), i.name))
+            .collect();
+    move |d| whole(d.ecosystem) || found.contains(&(d.ecosystem.as_str(), d.name.clone()))
+}
+
+/// One diagnostic per ecosystem whose package code [`run_all`] could not read,
+/// so a scan that read nothing never passes for a clean one.
+///
+/// An ecosystem with *no* package read is an incompleteness. One read in part
+/// is only a note: a lockfile names packages for other platforms, which are
+/// never installed here. OS packages are not scanned by design and not counted.
+pub fn code_not_scanned(detected: &[Detected], deps: &[Dependency]) -> Vec<Diagnostic> {
+    let read = code_on_disk(detected, deps);
+    let mut by_eco: Vec<(Ecosystem, usize, usize)> = Vec::new();
+    for d in deps.iter().filter(|d| !d.ecosystem.is_os()) {
+        let i = by_eco
+            .iter()
+            .position(|(e, ..)| *e == d.ecosystem)
+            .unwrap_or_else(|| {
+                by_eco.push((d.ecosystem, 0, 0));
+                by_eco.len() - 1
+            });
+        by_eco[i].1 += 1;
+        by_eco[i].2 += usize::from(!read(d));
+    }
+    by_eco
+        .into_iter()
+        .filter(|&(_, _, unread)| unread > 0)
+        .map(|(eco, total, unread)| {
+            let name = eco.as_str();
+            let (kind, message) = if unread < total {
+                (
+                    DIAG_INFO,
+                    format!("{unread} of {total} {name} packages are not installed here — their code was not scanned"),
+                )
+            } else {
+                let why = match eco {
+                    Ecosystem::Node => "no node_modules here, install first",
+                    Ecosystem::Python => "no virtualenv here, install first",
+                    Ecosystem::Rust
+                    | Ecosystem::Go
+                    | Ecosystem::Ruby
+                    | Ecosystem::Php
+                    | Ecosystem::Perl => "not installed on this machine",
+                    _ => "postmortem cannot read this ecosystem's packages yet",
+                };
+                (
+                    DIAG_CODE_NOT_SCANNED,
+                    format!("the code of {total} {name} package(s) was not scanned ({why}) — no findings does not mean clean"),
+                )
+            };
+            Diagnostic {
+                ecosystem: name.into(),
+                kind: kind.into(),
+                message,
+            }
         })
+        .collect()
 }
 
 /// A boxed analyzer invocation that appends its findings to the shared vec.
@@ -602,9 +667,14 @@ fn plan<'a>(
                     move |f| scan_content(list, root, f, Lang::Java),
                 ));
             }
-            // ponytail: no C# content analyzer yet (needs Lang::CSharp patterns);
-            // NuGet packages live in ~/.nuget/packages, never in-repo.
-            Detected::Dotnet { .. } => {}
+            Detected::Dotnet { root, .. } => {
+                // The project's own source. NuGet packages ship compiled
+                // assemblies, which `code_not_scanned` reports as unread.
+                steps.push(Step::new(
+                    "dotnet · ioc/obfuscation/sensitive-api",
+                    move |f| scan_content(list, root, f, Lang::DotNet),
+                ));
+            }
             // ponytail: no Swift/Obj-C content analyzer yet (needs Lang::Swift).
             Detected::Cocoapods { .. } | Detected::Swift { .. } => {}
             // ponytail: no Dart content analyzer yet (needs Lang::Dart).

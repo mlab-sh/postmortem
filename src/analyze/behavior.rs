@@ -24,7 +24,8 @@ use crate::model::{Category, Finding, Severity};
 
 /// Source extensions worth scanning — the behaviours span languages.
 const SRC_EXTS: &[&str] = &[
-    "js", "mjs", "cjs", "ts", "py", "rb", "php", "go", "sh", "bash", "pl", "pm", "lua",
+    "js", "mjs", "cjs", "ts", "py", "rb", "php", "go", "sh", "bash", "pl", "pm", "lua", "cs",
+    "csx", "fs", "fsx", "vb",
 ];
 
 struct Group {

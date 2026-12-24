@@ -209,7 +209,7 @@ postmortem tree . --online --vulns --html -o report.html
 | Section | Contents |
 | --- | --- |
 | Summary cards | dependencies, direct / transitive, max depth, worst risk, high-risk count, vulns |
-| Graph diagnostics | present only when the graph is incomplete |
+| Diagnostics | present only when the graph is incomplete |
 | Flagged packages | severity, package, source repo (+ stars), `risk`, `dep`, the signals raised |
 | Vulnerabilities | severity, package, advisory id, summary |
 | Full forest | the whole tree, collapsed by default |

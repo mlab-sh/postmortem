@@ -106,6 +106,28 @@ fn apis(lang: Lang) -> &'static [&'static str] {
                 "ScriptEngineManager",
                 "Method.invoke",
             ],
+            // .NET — process spawning, native interop, code loading, download,
+            // process injection. `HttpClient` is left out: nearly every
+            // service uses it.
+            Lang::DotNet => &[
+                "Process.Start(",
+                "ProcessStartInfo",
+                "DllImport",
+                "LibraryImport",
+                "Assembly.Load",
+                "new Socket(",
+                "TcpClient(",
+                "WebClient(",
+                ".DownloadString(",
+                ".DownloadFile(",
+                ".DownloadData(",
+                "PowerShell.Create(",
+                "Registry.SetValue(",
+                "VirtualAlloc",
+                "WriteProcessMemory",
+                "CreateRemoteThread",
+                "GetDelegateForFunctionPointer",
+            ],
             // C / C++ — process spawning, dynamic loading, raw sockets.
             Lang::Cpp => &[
                 "system(",
@@ -274,6 +296,19 @@ mod tests {
         assert_eq!(f[0].detail, "uses .exec(, Runtime.getRuntime");
         let f = scan_one("a.c", "execvp(a); execve(b)", Lang::Cpp);
         assert_eq!(f[0].detail, "uses execv, execve, execvp");
+    }
+
+    #[test]
+    fn flags_dotnet_primitives() {
+        let f = scan_one(
+            "Loader.cs",
+            "var c = new WebClient();\nc.DownloadFile(url, p);\nProcess.Start(p);",
+            Lang::DotNet,
+        );
+        assert_eq!(f[0].detail, "uses .DownloadFile(, Process.Start(, WebClient(");
+        assert_eq!(f[0].severity, Severity::Medium);
+        let plain = "using System.Net.Http;\nvar r = await new HttpClient().GetAsync(url);";
+        assert!(scan_one("Api.cs", plain, Lang::DotNet).is_empty());
     }
 
     #[test]

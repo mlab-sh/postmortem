@@ -7,8 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **C#, F# and Visual Basic source scanning.** IOC, obfuscation, sensitive-API
+  and behaviour checks run over a .NET project's own source, and in
+  `system inspect --deep`. NuGet packages are compiled and still not read.
+
 ### Changed
 
+- **Dependency code that was not read is no longer "clean".** `scan` and
+  `audit` raise a `code_not_scanned` diagnostic for each ecosystem whose
+  packages are not installed, or that postmortem cannot analyze. `audit` then
+  grades **WARN** instead of CLEAN (its exit code stays 0) and lists them under
+  `code_not_scanned` in its JSON. The `scan` HTML report now shows diagnostics.
 - **Every request names postmortem.** `User-Agent: postmortem/<version>` is now
   set where the HTTP agent is built, so the calls that still went out as
   `ureq/2.12.1` (vuln.mlab.sh, the Arch Security Tracker, the vcpkg baseline)

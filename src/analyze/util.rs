@@ -18,6 +18,9 @@ pub enum Lang {
     Php,
     Go,
     Java,
+    /// C#, F# and Visual Basic: three syntaxes over one class library, which
+    /// is what the patterns name.
+    DotNet,
     /// C and C++ (shared headers, overlapping surface).
     Cpp,
     Perl,
@@ -39,6 +42,7 @@ impl Lang {
         Lang::Php,
         Lang::Go,
         Lang::Java,
+        Lang::DotNet,
         Lang::Cpp,
         Lang::Perl,
         Lang::Shell,
@@ -63,6 +67,7 @@ impl Lang {
             Lang::Php => &["php"],
             Lang::Go => &["go"],
             Lang::Java => &["java", "kt"],
+            Lang::DotNet => &["cs", "csx", "fs", "fsx", "vb"],
             Lang::Cpp => &["c", "h", "cpp", "cc", "cxx", "hpp", "hh", "hxx"],
             Lang::Perl => &["pl", "pm", "t"],
             Lang::Shell => &["sh", "bash", "zsh", "ksh"],

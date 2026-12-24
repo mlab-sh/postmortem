@@ -25,6 +25,8 @@ const STYLE: &str = r##"<style>
   .badge-info     { background: #757575; color: white; }
   details { margin-top: 2rem; }
   details summary { cursor: pointer; font-weight: 600; }
+  .diag { border-left: 3px solid #fb8c00; padding: 0.5rem 1rem; margin: 1rem 0; background: #fb8c0016; }
+  .diag ul { margin: 0.4rem 0 0; padding-left: 1.2rem; font-size: 0.9rem; }
 </style>
 "##;
 
@@ -116,7 +118,7 @@ pub fn render(report: &Report) -> String {
   <div class="card"><b>{info}</b>info</div>
 </div>
 <div>ecosystems: <code>{ecos}</code></div>
-
+{diags}
 <h2>Findings</h2>
 <table>
   <thead><tr><th>severity</th><th>dependency</th><th>category</th><th>detail</th><th>location</th><th></th></tr></thead>
@@ -143,6 +145,7 @@ pub fn render(report: &Report) -> String {
         low = low,
         info = info,
         ecos = esc(&report.ecosystems.join(", ")),
+        diags = diagnostics_html(&report.diagnostics),
         findings_body = if findings_html.is_empty() {
             r#"<tr><td colspan="5" style="text-align:center;color:#888;">no findings</td></tr>"#
                 .to_string()
@@ -151,6 +154,24 @@ pub fn render(report: &Report) -> String {
         },
         deps_body = deps_html,
     )
+}
+
+/// The "results may be incomplete" box, empty when there is nothing to say.
+fn diagnostics_html(diags: &[crate::model::Diagnostic]) -> String {
+    let mut diag_html = String::new();
+    if !diags.is_empty() {
+        diag_html.push_str(r#"<div class="diag"><b>⚠ diagnostics</b><ul>"#);
+        for d in diags {
+            diag_html.push_str(&format!(
+                "<li><code>{}</code> [{}] {}</li>",
+                esc(&d.kind),
+                esc(&d.ecosystem),
+                esc(&d.message)
+            ));
+        }
+        diag_html.push_str("</ul></div>");
+    }
+    diag_html
 }
 
 fn sev_class(s: Severity) -> &'static str {
@@ -267,19 +288,7 @@ pub fn render_tree(tree: &crate::tree::Tree) -> String {
         }
     }
 
-    let mut diag_html = String::new();
-    if !tree.diagnostics.is_empty() {
-        diag_html.push_str(r#"<div class="diag"><b>⚠ graph diagnostics</b><ul>"#);
-        for d in &tree.diagnostics {
-            diag_html.push_str(&format!(
-                "<li><code>{}</code> [{}] {}</li>",
-                esc(&d.kind),
-                esc(&d.ecosystem),
-                esc(&d.message)
-            ));
-        }
-        diag_html.push_str("</ul></div>");
-    }
+    let diag_html = diagnostics_html(&tree.diagnostics);
 
     // Sections that depend on an opt-in flag say so rather than rendering an
     // empty table that reads like "we looked and found nothing".
@@ -320,8 +329,6 @@ pub fn render_tree(tree: &crate::tree::Tree) -> String {
 <title>postmortem — dependency tree</title>
 {style}
 <style>
-  .diag {{ border-left: 3px solid #fb8c00; padding: 0.5rem 1rem; margin: 1rem 0; background: #fb8c0016; }}
-  .diag ul {{ margin: 0.4rem 0 0; padding-left: 1.2rem; font-size: 0.9rem; }}
   .forest {{ font-family: ui-monospace, monospace; font-size: 0.85rem; line-height: 1.5; }}
   .forest ul {{ list-style: none; padding-left: 1.2rem; border-left: 1px solid #ccc4; }}
 </style>

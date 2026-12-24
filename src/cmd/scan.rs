@@ -122,7 +122,7 @@ fn scan_path(target: &Path, args: &cli::ScanArgs, ui: &ui::Ui) -> Result<Option<
 fn scan_parsed(
     detected: &[detect::Detected],
     deps: Vec<model::Dependency>,
-    diagnostics: Vec<model::Diagnostic>,
+    mut diagnostics: Vec<model::Diagnostic>,
     // `extra` is what the caller already has: for an image, the findings from
     // what it declares about itself. They go through the same suppression and
     // severity gate as everything else.
@@ -163,6 +163,7 @@ fn scan_parsed(
     let mut raw_findings = if args.skip_analyze {
         Vec::new()
     } else {
+        diagnostics.extend(analyze::code_not_scanned(detected, &deps));
         let f = analyze::run_all(detected, &deps, ui);
         analyze::drop_test_iocs(f, args.allow_test_files, content_root)
     };
@@ -199,7 +200,7 @@ fn scan_parsed(
     match args.format() {
         cli::Format::Terminal => {
             report::terminal::render(&report, !args.no_deps);
-            let (mood, msg) = scan_verdict(&report.findings);
+            let (mood, msg) = scan_verdict(&report, args.skip_analyze);
             gochi::say(mood, msg);
         }
         cli::Format::Json => {
@@ -222,10 +223,10 @@ fn scan_parsed(
 
 /// gochi's closing verdict for a static scan: a mood + a severity breakdown, or
 /// an all-clear. Bad on any critical/high, alert on softer findings.
-fn scan_verdict(findings: &[model::Finding]) -> (gochi::Mood, String) {
+fn scan_verdict(report: &model::Report, skipped: bool) -> (gochi::Mood, String) {
     use model::Severity::*;
     let (mut crit, mut high, mut med, mut low) = (0, 0, 0, 0);
-    for f in findings {
+    for f in &report.findings {
         match f.severity {
             Critical => crit += 1,
             High => high += 1,
@@ -236,6 +237,19 @@ fn scan_verdict(findings: &[model::Finding]) -> (gochi::Mood, String) {
     }
     let total = crit + high + med + low;
     if total == 0 {
+        if skipped {
+            return (
+                gochi::Mood::Alert,
+                "inventory only — no code was scanned (--skip-analyze)".into(),
+            );
+        }
+        let unread = |d: &model::Diagnostic| d.kind == model::DIAG_CODE_NOT_SCANNED;
+        if report.diagnostics.iter().any(unread) {
+            return (
+                gochi::Mood::Alert,
+                "no malicious patterns found, but some dependency code was not scanned".into(),
+            );
+        }
         return (
             gochi::Mood::Happy,
             "clean — no malicious patterns found".into(),

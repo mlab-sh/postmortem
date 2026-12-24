@@ -83,6 +83,13 @@ pub(crate) fn run_audit(args: cli::AuditArgs) -> Result<()> {
         // Only unintended incompleteness counts against the verdict; a
         // deliberate `--omit` must not turn a clean project into a WARN.
         diagnostics: diags.iter().filter(|d| d.is_incompleteness()).count(),
+        // Kept out of `forest.diagnostics`: the GitLab report is about the graph
+        // and its advisories, which unread package code does not make partial.
+        code_not_scanned: analyze::code_not_scanned(&detected, &deps)
+            .into_iter()
+            .filter(|d| d.kind == model::DIAG_CODE_NOT_SCANNED)
+            .map(|d| d.ecosystem)
+            .collect(),
         ..Default::default()
     };
 

@@ -75,8 +75,8 @@ graph, and flags what real compromises look like.
   count, score and CVE tally. Scope is computed by reachability, not by what a
   manifest happens to list — so a package your application also uses is never
   dropped, however deep the dev tree it also appears in.
-* **Honest.** A flat or unparseable graph raises a diagnostic, so `0 findings` is
-  never mistaken for "clean" — and an `--omit` that removed packages says so, in
+* **Honest.** A flat or unparseable graph, or dependency code that could not be
+  read, raises a diagnostic, so `0 findings` is never mistaken for "clean" — and an `--omit` that removed packages says so, in
   the terminal and in the JSON.
 
 ## Quick start
