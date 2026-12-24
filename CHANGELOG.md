@@ -45,6 +45,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `harden` shows N/A, not PASS, for controls with nothing to check (an empty
+  folder), and its `hunt` advice uses a syntax that exists.
+- The README, wiki and `help` list everything that uses the network - including
+  that `--vulns` and `fix` upload most lockfiles whole - and all 20 ecosystems.
 - `--gitlab` timestamps carried a fraction and a UTC offset, which GitLab's
   report schema rejects.
 - `scan --webhook` and `tree --webhook` sent nothing; the JSON report is now

@@ -2,7 +2,7 @@
 
 ## Language ecosystems
 
-postmortem parses lockfiles for **7 ecosystems**. Offline parsing (the graph)
+postmortem parses lockfiles for **20 ecosystems**. Offline parsing (the graph)
 works for all of them; the registry column is used by
 [`tree --online`](Online-Resolution) to find each package's source repo. Each
 ecosystem has its own page with lockfiles, quirks, and exceptions.

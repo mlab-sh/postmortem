@@ -38,7 +38,8 @@ impl OmitSet {
     name = "postmortem",
     version,
     about = "Supply-chain security scanner for the code you depend on. Twenty language \
-ecosystems plus your machine's OS packages. No telemetry; offline unless you pass --online or --vulns.",
+ecosystems plus your machine's OS packages. No telemetry; offline by default: \
+--online, --vulns, --webhook, fix, ghost, timeline and PR diffs use the network.",
     after_help = "Run `postmortem help` for an overview grouped by what each command answers.",
     subcommand_required = true,
     arg_required_else_help = true,

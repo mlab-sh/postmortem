@@ -29,11 +29,20 @@ graph, and flags what real compromises look like.
   a base-URL override for every service (or per run: `--proxy`, `--no-proxy`,
   `--ca-cert`) — internal mirrors, GitHub Enterprise, a self-hosted GitLab. A typo in
   a key is an error, never a silent fallback to the public registry.
-* **No telemetry.** postmortem never phones home. It reaches the network only on
-  the paths that need it — `--online` reputation and `--vulns` / `system --vulns`
-  advisory lookups — and even then only sends the package coordinates being
-  queried. Those requests carry `User-Agent: postmortem/<version>`, which names
-  the tool and never you, your machine or your project.
+* **No telemetry.** postmortem never phones home. It is offline by default, and
+  this is everything that reaches the network, only when you ask for it:
+  * `--online`, `ghost` and `timeline` query the package registries and the
+    source hosts about the packages concerned.
+  * `--vulns` and `fix` look advisories up on `vuln.mlab.sh`. **Most lockfiles are
+    uploaded whole**, private package names and registry URLs included; the
+    others are sent as package names and versions
+    ([which ones](https://github.com/mlab-sh/postmortem/wiki/Tree)).
+  * `diff <PR URL>` reads the pull request from GitHub, `system inspect --deep`
+    clones sources, and `--image` pulls an image you do not have locally.
+  * `--webhook <URL>` posts the report to the collector you name.
+
+  Those requests carry `User-Agent: postmortem/<version>`, which names the tool,
+  never you or your machine.
 * **Finds attacks, not just CVEs.** Malicious install scripts, obfuscated
   payloads, embedded IOCs (IPs, domains, wallets), typosquats across seven
   ecosystems (npm, PyPI, crates.io, RubyGems, Packagist, Go, Maven — offline, each

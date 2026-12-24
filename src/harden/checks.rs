@@ -98,7 +98,7 @@ pub fn run(id: &str, c: &Ctx) -> Outcome {
         "CB-DEP-EXEC-003" => exec_003(c),
         "CB-DEP-INV-001" => inv_001(c),
         "CB-DEP-INV-002" => manual(
-            "organisation-wide inventory: `postmortem hunt <dir> --package <name>@<version>` answers it \
+            "organisation-wide inventory: `postmortem hunt <name>@<version> --in <dir>` answers it \
              across every project under a directory, including git history",
         ),
         "CB-DEP-INV-003" => inv_003(c),
@@ -432,6 +432,9 @@ fn age_003(c: &Ctx) -> Outcome {
     }
     if v.fail.is_empty() {
         v.info("who approved each exception and why is recorded by hand");
+    }
+    if pms(c).is_empty() && c.deps.is_empty() {
+        return v.outcome(Status::NotApplicable, "no package manager detected");
     }
     v.outcome(Status::Pass, "✓ no release-age exception declared")
 }
@@ -781,7 +784,9 @@ fn exec_003(c: &Ctx) -> Outcome {
         }
     }
     let hits: Vec<String> = hits.into_iter().map(|h| h.replace(":0:", ":")).collect();
-    if hits.is_empty() {
+    if c.repo.command_files().next().is_none() && c.repo.json("package.json").is_none() {
+        Outcome::new(Status::NotApplicable, vec!["no script, pipeline or Dockerfile to check".into()])
+    } else if hits.is_empty() {
         Outcome::new(Status::Pass, vec!["✓ no unpinned npx / dlx / uvx / pipx run / go run @latest found".into()])
     } else {
         Outcome::new(
@@ -1565,7 +1570,9 @@ fn src_004(c: &Ctx) -> Outcome {
             found.entry(name).or_insert(u);
         }
     }
-    if found.is_empty() {
+    if found.is_empty() && pms(c).is_empty() && c.deps.is_empty() {
+        Outcome::new(Status::NotApplicable, vec!["no package manager detected".into()])
+    } else if found.is_empty() {
         Outcome::new(Status::Pass, vec!["✓ every production dependency is a named package from a registry".into()])
     } else {
         let items: Vec<String> = found.into_iter().map(|(n, s)| if s.is_empty() { n } else { format!("{n} ({s})") }).collect();
@@ -1613,7 +1620,9 @@ fn src_005(c: &Ctx) -> Outcome {
             hits.push(format!("lockfile: {} resolved over plain http", d.name));
         }
     }
-    if hits.is_empty() {
+    if texts.is_empty() && c.deps.is_empty() {
+        Outcome::new(Status::NotApplicable, vec!["no package-manager config, pipeline or Dockerfile to check".into()])
+    } else if hits.is_empty() {
         Outcome::new(Status::Pass, vec!["✓ no TLS bypass or plain-http registry in package-manager config, pipelines or Dockerfiles".into()])
     } else {
         Outcome::new(Status::Fail, hits.into_iter().take(10).map(|h| format!("✗ {h}")).collect())
@@ -2207,6 +2216,19 @@ mod tests {
         let out = run(id, &ctx);
         std::fs::remove_dir_all(&dir).ok();
         out
+    }
+
+    /// Nothing to judge is not a pass.
+    #[test]
+    fn an_empty_folder_passes_no_control() {
+        for (id, ..) in SUPPORT {
+            let out = outcome_for(id, &[(".keep", "")]);
+            assert_ne!(out.status, Status::Pass, "{id}: {:?}", out.evidence);
+        }
+        for id in ["CB-DEP-SRC-004", "CB-DEP-AGE-003", "CB-DEP-EXEC-003"] {
+            let out = outcome_for(id, &[("package.json", "{}"), ("package-lock.json", "{}")]);
+            assert_eq!(out.status, Status::Pass, "{id}: {:?}", out.evidence);
+        }
     }
 
     #[test]

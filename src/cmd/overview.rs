@@ -27,7 +27,8 @@ pub(crate) fn print_overview() {
     );
     println!(
         "{}",
-        "No telemetry. Offline unless you pass --online or --vulns.".dimmed()
+        "No telemetry. Offline by default: --online, --vulns, --webhook, fix, ghost,\ntimeline and PR diffs use the network."
+            .dimmed()
     );
     println!();
     println!("{}", "USAGE".bold());
@@ -112,11 +113,15 @@ pub(crate) fn print_overview() {
     println!("\n{}", "ECOSYSTEMS".bold());
     println!(
         "  {}",
-        "node · python · rust · ruby · php · go · java".dimmed()
+        "node · deno · python · rust · ruby · php · go · java · .net · cocoapods".dimmed()
     );
     println!(
         "  {}",
-        "and your machine: brew · pacman · apt · dnf · nix · apk".dimmed()
+        "swift · dart · elixir · conan · vcpkg · conda · haskell · r · perl · julia".dimmed()
+    );
+    println!(
+        "  {}",
+        "and your machine: brew · pacman · apt · dnf · nix · apk · windows".dimmed()
     );
 
     println!("\n{}", "EXAMPLES".bold());

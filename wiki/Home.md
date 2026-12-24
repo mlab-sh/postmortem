@@ -9,8 +9,10 @@ or freshly-transferred source repos, and known vulnerabilities.
 
 postmortem sends **no telemetry**. `scan` and the default `tree` / `system` views
 run entirely on your machine; the network is touched only on the paths that need
-it (`--online` reputation, `--vulns` advisories), and every response is cached
-locally.
+it: `--online`, `ghost` and `timeline` (registries and source hosts), `--vulns`
+and `fix` (advisories, which [upload most lockfiles whole](Tree#--vulns---known-vulnerabilities)),
+`diff <PR URL>`, `system inspect --deep`, `--image` when the image is not local,
+and `--webhook`.
 
 ---
 
@@ -40,7 +42,7 @@ locally.
 
 ## Key concepts
 
-- **[Ecosystems & Hosts](Ecosystems-and-Hosts)** - the 7 language ecosystems and
+- **[Ecosystems & Hosts](Ecosystems-and-Hosts)** - the 20 language ecosystems and
   3 code hosts postmortem understands.
 - **[Online resolution](Online-Resolution)** - how `--online` turns a package
   into a `risk:dep` score, plus `--languages`.
