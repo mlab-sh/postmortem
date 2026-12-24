@@ -772,6 +772,30 @@ fn sarif_output_is_well_formed() {
     }
 }
 
+/// An empty `results` must say what was not read, from `scan` and from `tree`.
+#[test]
+fn sarif_carries_the_diagnostics() {
+    let dir = fixture("lock-dart");
+    let notes = |args: &[&str]| {
+        let out = Command::new(bin())
+            .args(args)
+            .args([dir.to_str().unwrap(), "--sarif", "-o", "-"])
+            .output()
+            .expect("postmortem binary did not run");
+        let v: Value = serde_json::from_slice(&out.stdout).expect("valid sarif");
+        v["runs"][0]["invocations"][0]["toolExecutionNotifications"]
+            .as_array()
+            .expect("notifications")
+            .iter()
+            .map(|n| (n["descriptor"]["id"].clone(), n["level"].clone()))
+            .collect::<Vec<_>>()
+    };
+    let flat = ("postmortem.flat_graph".into(), "warning".into());
+    let unread = ("postmortem.code_not_scanned".into(), "warning".into());
+    assert_eq!(notes(&["scan"]), [flat.clone(), unread]);
+    assert_eq!(notes(&["tree"]), [flat]);
+}
+
 #[test]
 fn sarif_includes_enrich_url_when_flag_set() {
     let out = cmd()

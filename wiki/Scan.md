@@ -31,7 +31,8 @@ language coverage matrix.
 
 No findings only means something where there was code to read. When none of an
 ecosystem's packages could be read, the scan says so instead of "clean", with a
-`code_not_scanned` diagnostic in the terminal, `--json` and `--html`:
+`code_not_scanned` diagnostic in the terminal, `--json`, `--html` and
+`--sarif` (as a tool notification, not an alert):
 
 - the packages are not installed (no `node_modules`, no virtualenv, an empty
   cargo registry or module cache) - install them and scan again;

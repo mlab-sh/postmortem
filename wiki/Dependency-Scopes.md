@@ -133,6 +133,10 @@ diagnostic**, which reaches `--json` and `--sarif`:
 }
 ```
 
+In SARIF, diagnostics are tool notifications
+(`runs[].invocations[].toolExecutionNotifications`): they describe the run and
+never open an alert.
+
 This follows the same principle as the [graph diagnostics](Tree#diagnostics): a
 smaller result must never be mistakable for a cleaner one.
 

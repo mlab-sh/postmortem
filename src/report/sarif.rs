@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 
-use crate::model::{Category, Finding, Report, Severity};
+use crate::model::{Category, Diagnostic, Finding, Report, Severity};
 use crate::tree::{Node, Tree};
 use crate::vuln::Vuln;
 
@@ -42,6 +42,7 @@ pub fn render(report: &Report) -> Result<String, serde_json::Error> {
                         "rules": rules,
                     }
                 },
+                "invocations": invocations(&report.diagnostics),
                 "originalUriBaseIds": {
                     "SRCROOT": { "uri": format!("file://{}/", report.root) }
                 },
@@ -118,11 +119,28 @@ fn tree_run(tree: &Tree) -> Value {
                 "rules": rules,
             }
         },
+        "invocations": invocations(&tree.diagnostics),
         "originalUriBaseIds": {
             "SRCROOT": { "uri": format!("file://{}/", tree.root) }
         },
         "results": results,
     })
+}
+
+/// The diagnostics, as SARIF tool notifications: they are about the run, not a
+/// result in the code, so they never open an alert.
+fn invocations(diags: &[Diagnostic]) -> Value {
+    let notifications: Vec<Value> = diags
+        .iter()
+        .map(|d| {
+            json!({
+                "descriptor": { "id": format!("postmortem.{}", d.kind) },
+                "level": if d.is_incompleteness() { "warning" } else { "note" },
+                "message": { "text": format!("[{}] {}", d.ecosystem, d.message) },
+            })
+        })
+        .collect();
+    json!([{ "executionSuccessful": true, "toolExecutionNotifications": notifications }])
 }
 
 /// SARIF `level` for a severity. Info maps to `none` so it's recorded but silent.
