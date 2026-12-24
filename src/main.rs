@@ -10,6 +10,7 @@
 mod analyze;
 mod archsec;
 mod audit;
+mod baseline;
 mod blast;
 mod cache;
 mod ci;

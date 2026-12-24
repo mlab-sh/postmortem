@@ -404,7 +404,7 @@ fn result_for(f: &Finding, root: &str) -> Value {
 /// Parse `"path:line"` or `"path"` into `(uri, line)` with paths made relative
 /// to the scan root when possible. Returns absolute file paths verbatim if they
 /// don't sit under the root.
-fn split_location(loc: Option<&str>, root: &str) -> (Option<String>, Option<u64>) {
+pub(crate) fn split_location(loc: Option<&str>, root: &str) -> (Option<String>, Option<u64>) {
     let Some(s) = loc else { return (None, None) };
     // Split on the LAST `:` only if the suffix is purely digits — otherwise the
     // location is just a path (or a Windows drive `C:` we'd shred).

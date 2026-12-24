@@ -1306,6 +1306,12 @@ pub struct ScanArgs {
     #[arg(long, value_enum, default_value_t = Severity::High)]
     pub severity: Severity,
 
+    /// Report only the findings absent from this prior `scan --json`, and gate
+    /// on those alone. One path at a time; not for --image, whose files are
+    /// unpacked somewhere else on every run.
+    #[arg(long, value_name = "FILE", conflicts_with = "image")]
+    pub baseline: Option<PathBuf>,
+
     /// Skip every analyzer — only emit the SBOM
     #[arg(long)]
     pub skip_analyze: bool,
@@ -1333,6 +1339,11 @@ pub struct ScanArgs {
     /// Skip the dependency table in terminal output (findings only)
     #[arg(long)]
     pub no_deps: bool,
+
+    /// List every finding on its own line in terminal output. By default only
+    /// critical and high ones are; the others are one line per package.
+    #[arg(long)]
+    pub details: bool,
 
     /// Hide findings whose severity is below this threshold from the report
     #[arg(long, value_enum)]

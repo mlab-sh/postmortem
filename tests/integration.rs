@@ -772,6 +772,47 @@ fn sarif_output_is_well_formed() {
     }
 }
 
+/// A baseline silences what it holds, in the report and in the gate, and says so.
+#[test]
+fn scan_baseline_reports_only_new_findings() {
+    let dir = std::env::temp_dir().join(format!("pm-scanbase-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let project = fixture("malicious-node");
+    let project = project.to_str().unwrap();
+    let base = dir.join("base.json");
+    let base = base.to_str().unwrap();
+    let (exit, _) = run(&["scan", project, "--json", "-o", base]);
+    assert_eq!(exit, 1, "the fixture trips the gate");
+
+    let (exit, out) = run(&["scan", project, "--baseline", base]);
+    assert_eq!(exit, 0, "{out}");
+    assert!(out.contains("nothing new — "), "{out}");
+    let (_, report) = scan_json("malicious-node", &["--baseline", base]);
+    assert!(findings(&report).is_empty());
+    assert!(
+        report["diagnostics"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("already in the baseline")
+    );
+
+    // One finding taken out of the baseline is reported again.
+    let mut v: Value = serde_json::from_str(&std::fs::read_to_string(base).unwrap()).unwrap();
+    let gone = v["findings"].as_array_mut().unwrap().remove(0);
+    std::fs::write(base, v.to_string()).unwrap();
+    let (_, report) = scan_json("malicious-node", &["--baseline", base]);
+    assert_eq!(findings(&report), &vec![gone]);
+
+    // A `tree --json` is not a scan baseline, and two projects cannot share one.
+    std::fs::write(base, r#"{"roots": []}"#).unwrap();
+    let (exit, out) = run(&["scan", project, "--baseline", base]);
+    assert_eq!(exit, 2);
+    assert!(out.contains("expected `scan --json` output"), "{out}");
+    let (exit, _) = run(&["scan", project, project, "--baseline", base]);
+    assert_eq!(exit, 2);
+    std::fs::remove_dir_all(&dir).ok();
+}
+
 /// An empty `results` must say what was not read, from `scan` and from `tree`.
 #[test]
 fn sarif_carries_the_diagnostics() {

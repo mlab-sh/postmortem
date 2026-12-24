@@ -1,9 +1,11 @@
 use comfy_table::{Cell, Table, presets::UTF8_FULL};
 use crate::color::Paint;
 
-use crate::model::{Report, Severity};
+use std::collections::HashMap;
 
-pub fn render(report: &Report, show_deps: bool) {
+use crate::model::{Finding, Report, Severity};
+
+pub fn render(report: &Report, show_deps: bool, details: bool) {
     println!(
         "{} {}",
         "postmortem".bold(),
@@ -88,12 +90,23 @@ pub fn render(report: &Report, show_deps: bool) {
                 .cmp(&a.severity)
                 .then_with(|| a.dependency.cmp(&b.dependency))
         });
-        for f in findings {
+        let rows = if details {
+            findings.into_iter().map(|f| vec![f]).collect()
+        } else {
+            by_package(findings)
+        };
+        let grouped = rows.iter().any(|r| r.len() > 1);
+        for r in &rows {
+            let f = r[0];
+            let detail = match r.len() {
+                1 => f.detail.clone(),
+                n => format!("{} (+{} more)", f.detail, n - 1),
+            };
             let mut row = vec![
                 Cell::new(sev_label(f.severity)),
                 Cell::new(&f.dependency),
-                Cell::new(f.category.as_str()),
-                Cell::new(&f.detail),
+                Cell::new(categories(r)),
+                Cell::new(detail),
                 Cell::new(f.location.as_deref().unwrap_or("")),
             ];
             if has_enrich {
@@ -102,7 +115,46 @@ pub fn render(report: &Report, show_deps: bool) {
             table.add_row(row);
         }
         println!("{table}");
+        if grouped {
+            println!(
+                "{}",
+                "findings below high are grouped by package — --details lists each one".dimmed()
+            );
+        }
     }
+}
+
+/// Critical and high findings one by one, then one group per package for the
+/// rest: a big tree raises thousands of those, and they buried the few that
+/// matter. `findings` come worst first, and so does each group.
+fn by_package(findings: Vec<&Finding>) -> Vec<Vec<&Finding>> {
+    let mut rows: Vec<Vec<&Finding>> = Vec::new();
+    let mut group: HashMap<&str, usize> = HashMap::new();
+    for f in findings {
+        if f.severity >= Severity::High {
+            rows.push(vec![f]);
+        } else if let Some(&i) = group.get(f.dependency.as_str()) {
+            rows[i].push(f);
+        } else {
+            group.insert(&f.dependency, rows.len());
+            rows.push(vec![f]);
+        }
+    }
+    rows
+}
+
+/// `ioc` for one finding, `ioc ×12, sensitive_api ×3` for a group.
+fn categories(row: &[&Finding]) -> String {
+    let mut counts: Vec<(&str, usize)> = Vec::new();
+    for f in row {
+        let c = f.category.as_str();
+        match counts.iter_mut().find(|(n, _)| *n == c) {
+            Some((_, n)) => *n += 1,
+            None => counts.push((c, 1)),
+        }
+    }
+    let one = |(c, n): &(&str, usize)| if *n == 1 { c.to_string() } else { format!("{c} ×{n}") };
+    counts.iter().map(one).collect::<Vec<_>>().join(", ")
 }
 
 fn print_findings_summary(report: &Report) {
@@ -131,5 +183,36 @@ fn sev_label(s: Severity) -> String {
         Severity::Medium => "MEDIUM".yellow().to_string(),
         Severity::Low => "LOW".blue().to_string(),
         Severity::Info => "INFO".dimmed().to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::Category;
+
+    #[test]
+    fn only_findings_below_high_are_grouped() {
+        let f = |dep: &str, severity, category| Finding {
+            dependency: dep.into(),
+            severity,
+            category,
+            detail: String::new(),
+            location: None,
+            evidence: None,
+            enrich_url: None,
+        };
+        let all = [
+            f("a", Severity::High, Category::Ioc),
+            f("a", Severity::High, Category::Ioc),
+            f("a", Severity::Medium, Category::Ioc),
+            f("b", Severity::Medium, Category::Ioc),
+            f("a", Severity::Low, Category::SensitiveApi),
+            f("a", Severity::Low, Category::SensitiveApi),
+        ];
+        let rows = by_package(all.iter().collect());
+        let sizes: Vec<_> = rows.iter().map(|r| (r[0].dependency.as_str(), r.len())).collect();
+        assert_eq!(sizes, [("a", 1), ("a", 1), ("a", 3), ("b", 1)]);
+        assert_eq!(categories(&rows[2]), "ioc, sensitive_api ×2");
     }
 }

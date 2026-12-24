@@ -61,6 +61,8 @@ postmortem tree . --online --max-high 0 --baseline baseline.json
 ```
 
 Risk already present in the baseline is not counted - only risk absent from it.
+[`scan --baseline`](Scan#only-new-findings) does the same for code findings, from a
+`scan --json`.
 
 ## Example
 

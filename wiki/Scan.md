@@ -50,6 +50,8 @@ When only some packages are missing (often builds for another platform), an
 | `--json` / `--html` / `--sarif` | Emit a machine format instead of the terminal view. SARIF feeds GitHub Code Scanning. |
 | `-o, --output <FILE>` | Write to a file (`-` forces stdout). Defaults to `postmortem-report-[date].<ext>`. |
 | `--severity <SEV>` | Minimum severity that trips a non-zero exit (CI gate). Default: `high`. |
+| `--baseline <FILE>` | Report, and gate on, only the findings absent from a prior `scan --json`. See [Only new findings](#only-new-findings). |
+| `--details` | Terminal only: one line per finding. By default critical and high findings have their own line, and the others are grouped into one line per package. |
 | `--min-severity <SEV>` | Hide findings below this severity from the report. |
 | `--skip-category <C,...>` | Hide whole categories (`ioc`, `obfuscation`, `install_hook`, `sensitive_api`). |
 | `--allow-test-files` | Report IOC findings inside test/fixture directories too. Off by default: test code routinely embeds fake IPs, URLs, and domains that are pure noise. |
@@ -59,6 +61,23 @@ When only some packages are missing (often builds for another platform), an
 | `--config <FILE>` / `--no-config` | Point at a `postmortem.conf`, or disable its auto-loading. See [Configuration](Configuration). |
 | `--omit <dev\|optional>` | Drop a dependency set. Repeatable. A package reachable from production is always kept — see [Dependency scopes](Dependency-Scopes). |
 | `--no-progress` | Disable the animated progress UI. |
+
+## Only new findings
+
+```bash
+postmortem scan . --json -o scan-baseline.json     # record what is there today
+postmortem scan . --baseline scan-baseline.json    # report and fail on the rest
+```
+
+A finding is known when the baseline holds one with the same package, severity,
+category, detail, evidence and file. The line, the package's version and the
+place it is installed do not count, so the file can be recorded on one machine
+and used on another. An obfuscated file that changes is reported again.
+
+The number of findings left out is an `info` diagnostic in every format. To
+refresh the baseline, record it again **without** `--baseline`. One path at a
+time, and not with `--image`. `tree` and `audit` have their own
+[baseline](CI-Gate#diff-mode-baseline), made from `tree --json`.
 
 ## Exit codes
 

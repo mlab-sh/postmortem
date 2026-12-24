@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`scan --baseline <FILE>`** reports, and gates on, only the findings absent
+  from a prior `scan --json`. Lines, package versions and install paths are not
+  compared, so a baseline works on another machine.
 - **C#, F# and Visual Basic source scanning.** IOC, obfuscation, sensitive-API
   and behaviour checks run over a .NET project's own source, and in
   `system inspect --deep`. NuGet packages are compiled and still not read.
@@ -20,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   packages are not installed, or that postmortem cannot analyze. `audit` then
   grades **WARN** instead of CLEAN (its exit code stays 0) and lists them under
   `code_not_scanned` in its JSON. The `scan` HTML report now shows diagnostics.
+- **`scan` groups its terminal findings by package.** Critical and high findings
+  keep a line each; the others become one line per package. `--details` lists
+  them all. JSON, HTML and SARIF are unchanged.
 - **Every request names postmortem.** `User-Agent: postmortem/<version>` is now
   set where the HTTP agent is built, so the calls that still went out as
   `ureq/2.12.1` (vuln.mlab.sh, the Arch Security Tracker, the vcpkg baseline)

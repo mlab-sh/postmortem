@@ -1,7 +1,7 @@
 //! `postmortem scan` — static analysis of dependency code.
 
 use crate::cmd::common::{self, detect_and_parse};
-use crate::{analyze, cli, config, detect, enrich, gochi, model, report, ui};
+use crate::{analyze, baseline, cli, config, detect, enrich, gochi, model, report, ui};
 
 use anyhow::Result;
 
@@ -18,6 +18,9 @@ pub(crate) fn run_scan(args: cli::ScanArgs) -> Result<()> {
         );
     }
 
+    if args.baseline.is_some() && args.paths.len() > 1 {
+        anyhow::bail!("--baseline supports a single path; got {}", args.paths.len());
+    }
     let ui = ui::Ui::new(!args.no_progress);
     let mut any_detected = false;
     let mut gate_tripped = false;
@@ -136,6 +139,8 @@ fn scan_parsed(
     args: &cli::ScanArgs,
     ui: &ui::Ui,
 ) -> Result<bool> {
+    // Before the scan: a baseline that cannot be read must not cost one.
+    let baseline = args.baseline.as_deref().map(baseline::Baseline::load).transpose()?;
     // Resolve the config: explicit --config wins; otherwise auto-load <root>/postmortem.conf
     // unless --no-config is set.
     let cfg_path = if args.no_config {
@@ -184,6 +189,15 @@ fn scan_parsed(
     for e in &applied.expired {
         eprintln!("warn: ignore rule no longer applies — {e}");
     }
+    let known = baseline.map_or(0, |b| b.retain_new(&mut findings, label));
+    if known > 0 {
+        // In the report itself, so that a filtered one never passes for whole.
+        diagnostics.push(model::Diagnostic {
+            ecosystem: "*".into(),
+            kind: model::DIAG_INFO.into(),
+            message: format!("{known} finding(s) already in the baseline are not shown"),
+        });
+    }
     if args.enrich {
         let enrich_phase = ui.phase("enriching findings");
         enrich::annotate(&mut findings);
@@ -202,8 +216,8 @@ fn scan_parsed(
     };
     match args.format() {
         cli::Format::Terminal => {
-            report::terminal::render(&report, !args.no_deps);
-            let (mood, msg) = scan_verdict(&report, args.skip_analyze);
+            report::terminal::render(&report, !args.no_deps, args.details);
+            let (mood, msg) = scan_verdict(&report, args.skip_analyze, known);
             gochi::say(mood, msg);
         }
         cli::Format::Json => {
@@ -226,7 +240,7 @@ fn scan_parsed(
 
 /// gochi's closing verdict for a static scan: a mood + a severity breakdown, or
 /// an all-clear. Bad on any critical/high, alert on softer findings.
-fn scan_verdict(report: &model::Report, skipped: bool) -> (gochi::Mood, String) {
+fn scan_verdict(report: &model::Report, skipped: bool, known: usize) -> (gochi::Mood, String) {
     use model::Severity::*;
     let (mut crit, mut high, mut med, mut low) = (0, 0, 0, 0);
     for f in &report.findings {
@@ -251,6 +265,12 @@ fn scan_verdict(report: &model::Report, skipped: bool) -> (gochi::Mood, String) 
             return (
                 gochi::Mood::Alert,
                 "no malicious patterns found, but some dependency code was not scanned".into(),
+            );
+        }
+        if known > 0 {
+            return (
+                gochi::Mood::Happy,
+                format!("nothing new — {known} finding(s) already in the baseline"),
             );
         }
         return (
