@@ -360,3 +360,12 @@ jobs:
             dist/*.zip
             dist/*.deb
             dist/*.rpm
+
+      # `uses: mlab-sh/postmortem@v2` must run the release just published. Last,
+      # so the tag never points at a version whose binaries are not there yet.
+      - name: Move the major version tag
+        run: |
+          set -euo pipefail
+          tag="v${{ needs.version.outputs.version }}"
+          git fetch --force origin "refs/tags/$tag:refs/tags/$tag"
+          git push --force origin "$tag^{commit}:refs/tags/${tag%%.*}"

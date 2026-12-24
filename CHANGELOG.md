@@ -47,6 +47,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The GitHub Action ran v2.2.0, whatever tag was used.** `version` now defaults
+  to the release the action comes from, and each release moves the `v2` tag, so
+  `mlab-sh/postmortem@v2` runs the latest 2.x. Set `version` to pin one.
 - `harden` shows N/A, not PASS, for controls with nothing to check (an empty
   folder), and its `hunt` advice uses a syntax that exists.
 - The README, wiki and `help` list everything that uses the network - including
