@@ -429,10 +429,13 @@ fn load_ca(path: &Path) -> Result<Vec<rustls_pki_types::CertificateDer<'static>>
     Ok(certs)
 }
 
-fn with_tls(
+/// What every agent carries: the `User-Agent` naming postmortem (crates.io and
+/// the GitHub API reject requests without one) and the TLS roots.
+fn with_defaults(
     builder: ureq::AgentBuilder,
     tls: Option<std::sync::Arc<rustls::ClientConfig>>,
 ) -> ureq::AgentBuilder {
+    let builder = builder.user_agent(concat!("postmortem/", env!("CARGO_PKG_VERSION")));
     match tls {
         Some(c) => builder.tls_config(c),
         None => builder,
@@ -470,19 +473,15 @@ impl NetworkSettings {
             .ok()
     }
 
-    fn apply_tls(&self, builder: ureq::AgentBuilder) -> ureq::AgentBuilder {
-        with_tls(builder, self.tls())
-    }
-
-    /// Apply the proxy and the extra root CA to a ureq agent builder.
+    /// Apply the `User-Agent`, the proxy and the extra root CA to a ureq agent
+    /// builder.
     ///
     /// An unparseable proxy URL warns and is skipped rather than aborting: the
     /// run may still reach an internal mirror directly, and failing the whole
     /// command over a config typo helps nobody. The warning goes to stderr so it
     /// cannot corrupt a machine format on stdout.
     pub fn apply(&self, builder: ureq::AgentBuilder) -> ureq::AgentBuilder {
-        let builder = self.apply_tls(builder);
-        self.apply_proxy(builder)
+        self.apply_proxy(with_defaults(builder, self.tls()))
     }
 
     fn apply_proxy(&self, builder: ureq::AgentBuilder) -> ureq::AgentBuilder {
@@ -517,7 +516,7 @@ impl NetworkSettings {
         // host most likely to carry the corporate certificate.
         let tls = self.tls();
         let builder = || {
-            with_tls(
+            with_defaults(
                 ureq::AgentBuilder::new()
                     .timeout_connect(timeout.min(std::time::Duration::from_secs(5)))
                     .timeout_read(timeout)
@@ -1119,4 +1118,30 @@ mod tests {
         assert_eq!(body, "1");
     }
 
+    /// Both ways of building an agent name postmortem, and send no
+    /// `X-Mlab-Client`: the README promises no telemetry.
+    #[test]
+    fn every_agent_sends_the_postmortem_user_agent() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            // Answers with the request it received.
+            for mut sock in listener.incoming().flatten() {
+                let mut buf = [0u8; 2048];
+                let n = sock.read(&mut buf).unwrap_or(0);
+                let _ = write!(sock, "HTTP/1.1 200 OK\r\ncontent-length: {n}\r\nconnection: close\r\n\r\n");
+                let _ = sock.write_all(&buf[..n]);
+            }
+        });
+        let net = NetworkSettings { no_proxy: vec!["127.0.0.1".into()], ..Default::default() };
+        let agents = net.agents(std::time::Duration::from_secs(5));
+        let applied = net.apply(ureq::AgentBuilder::new()).build();
+        for agent in [&agents.proxied, &agents.direct, &applied] {
+            let req = agent.get(&url).call().unwrap().into_string().unwrap();
+            let expected = concat!("User-Agent: postmortem/", env!("CARGO_PKG_VERSION"), "\r\n");
+            assert!(req.contains(expected), "{req}");
+            assert!(!req.to_ascii_lowercase().contains("x-mlab-client"), "{req}");
+        }
+    }
 }

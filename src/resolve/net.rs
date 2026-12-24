@@ -10,8 +10,6 @@ use super::registry::normalize_languages;
 use super::repo::{Host, RepoRef, urlencode};
 use super::*;
 
-const USER_AGENT: &str = concat!("postmortem/", env!("CARGO_PKG_VERSION"));
-
 /// Largest JSON body read. ureq's `into_string` stops at 10 MB, which the
 /// packument of a package with thousands of releases passes: the fetch failed,
 /// was never cached, and was paid again every run. Still bounded — the body is
@@ -170,8 +168,7 @@ fn retryable(e: &ureq::Error) -> bool {
 impl Resolver {
     /// GET + JSON, with arbitrary request headers (auth, etc.). `Ok(None)` on 404
     /// (a missing package/repo, not an error); any other non-2xx or transport
-    /// failure is an `Err`. A `User-Agent` is always set — crates.io and the
-    /// GitHub API reject requests without one.
+    /// failure is an `Err`.
     pub(super) fn get_json(
         &self,
         url: &str,
@@ -216,11 +213,7 @@ impl Resolver {
         } else {
             self.gates.other.enter()
         };
-        let mut req = self
-            .agents
-            .for_url(url)
-            .get(url)
-            .set("User-Agent", USER_AGENT);
+        let mut req = self.agents.for_url(url).get(url);
         for (k, v) in headers {
             req = req.set(k, v);
         }

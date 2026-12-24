@@ -32,7 +32,8 @@ graph, and flags what real compromises look like.
 * **No telemetry.** postmortem never phones home. It reaches the network only on
   the paths that need it — `--online` reputation and `--vulns` / `system --vulns`
   advisory lookups — and even then only sends the package coordinates being
-  queried.
+  queried. Those requests carry `User-Agent: postmortem/<version>`, which names
+  the tool and never you, your machine or your project.
 * **Finds attacks, not just CVEs.** Malicious install scripts, obfuscated
   payloads, embedded IOCs (IPs, domains, wallets), typosquats across seven
   ecosystems (npm, PyPI, crates.io, RubyGems, Packagist, Go, Maven — offline, each

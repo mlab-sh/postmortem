@@ -204,8 +204,6 @@ fn pacman_sig_disabled() -> bool {
 
 // --- AUR (foreign packages + aur.archlinux.org RPC) --------------------------
 
-const UA: &str = concat!("postmortem/", env!("CARGO_PKG_VERSION"));
-
 /// Installed packages not provided by any sync repo (`pacman -Qm`) — AUR builds
 /// and manual installs. The caller applies the un-synced-DB guard.
 fn read_foreign() -> Vec<String> {
@@ -254,7 +252,6 @@ fn aur_info(
         let resp = agents
             .for_url(&url)
             .get(&url)
-            .set("User-Agent", UA)
             .call()
             .ok()?;
         serde_json::from_str::<AurResp>(&resp.into_string().ok()?).ok()
@@ -283,7 +280,6 @@ fn fetch_pkgbuild(name: &str, agents: &crate::settings::Agents, aur: &str) -> Op
     agents
         .for_url(&url)
         .get(&url)
-        .set("User-Agent", UA)
         .call()
         .ok()?
         .into_string()

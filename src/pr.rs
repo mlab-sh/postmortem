@@ -264,10 +264,6 @@ fn api_get(
     let mut req = agents
         .for_url(url)
         .get(url)
-        .set(
-            "User-Agent",
-            concat!("postmortem/", env!("CARGO_PKG_VERSION")),
-        )
         .set("Accept", "application/vnd.github+json");
     if let Some(t) = token {
         req = req.set("Authorization", &format!("Bearer {t}"));
@@ -417,10 +413,7 @@ fn fetch_file(
     path: &str,
 ) -> Result<String> {
     let url = format!("{}/{}/{}/{sha}/{path}", ep.github_raw(), pr.owner, pr.repo);
-    let mut req = agents.for_url(&url).get(&url).set(
-        "User-Agent",
-        concat!("postmortem/", env!("CARGO_PKG_VERSION")),
-    );
+    let mut req = agents.for_url(&url).get(&url);
     if let Some(t) = token {
         req = req.set("Authorization", &format!("Bearer {t}"));
     }

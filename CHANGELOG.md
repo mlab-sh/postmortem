@@ -5,6 +5,20 @@ All notable changes to postmortem are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Every request names postmortem.** `User-Agent: postmortem/<version>` is now
+  set where the HTTP agent is built, so the calls that still went out as
+  `ureq/2.12.1` (vuln.mlab.sh, the Arch Security Tracker, the vcpkg baseline)
+  send it too. Nothing else is added: no identifier, no usage data.
+
+### Security
+
+- Updated `rustls`, `rustls-webpki`, `webpki-roots`, `serde_json`, `url` and
+  `rustix` past their RustSec advisories.
+
 ## [v2.9.3]
 
 ### Added

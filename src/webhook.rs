@@ -48,8 +48,7 @@ pub fn deliver(
 
     let mut request = agent
         .post(url)
-        .set("content-type", "application/json")
-        .set("user-agent", concat!("postmortem/", env!("CARGO_PKG_VERSION")));
+        .set("content-type", "application/json");
     for (name, value) in &creds.headers {
         request = request.set(name, value);
     }
