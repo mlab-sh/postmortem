@@ -24,9 +24,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   set where the HTTP agent is built, so the calls that still went out as
   `ureq/2.12.1` (vuln.mlab.sh, the Arch Security Tracker, the vcpkg baseline)
   send it too. Nothing else is added: no identifier, no usage data.
+- **An error exits 2, never 1.** `sbom`, `licenses`, `why`, `diff`, `scripts`,
+  `fix`, `ghost`, `hunt`, `harden` and the rest returned 1 for a mistyped path,
+  the code of a failed check. **1 now only means that a check failed.** A script
+  that tested for exactly 1 to catch errors must test for 2.
 
 ### Fixed
 
+- `scan` with several paths exited 0 when one did not exist; it exits 2, as
+  `tree` does.
+- `audit` on a directory with no supported ecosystem exited without a message.
 - **OIDs reported as IPv4 addresses.** `1.3.6.1.5.5.7.3.1` matched as
   `1.3.6.1`; four numbers taken from a longer dotted number are now dropped.
   An OID of exactly four numbers (`2.5.4.3`) cannot be told from an address and

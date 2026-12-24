@@ -21,6 +21,7 @@ pub(crate) fn run_scan(args: cli::ScanArgs) -> Result<()> {
     let ui = ui::Ui::new(!args.no_progress);
     let mut any_detected = false;
     let mut gate_tripped = false;
+    let mut unresolved = false;
 
     // An image is a single target and conflicts with paths, so it is handled
     // before the loop rather than inside it.
@@ -59,6 +60,8 @@ pub(crate) fn run_scan(args: cli::ScanArgs) -> Result<()> {
             Ok(r) => r,
             Err(e) => {
                 ui.note(format!("cannot resolve path {}: {e}", path.display()));
+                // As in `tree`: a mistyped path next to a good one must not pass.
+                unresolved = true;
                 continue;
             }
         };
@@ -74,7 +77,7 @@ pub(crate) fn run_scan(args: cli::ScanArgs) -> Result<()> {
         }
     }
 
-    if !any_detected {
+    if !any_detected || unresolved {
         std::process::exit(2);
     }
     std::process::exit(if gate_tripped { 1 } else { 0 });

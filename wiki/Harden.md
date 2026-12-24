@@ -36,7 +36,7 @@ never a silent `PASS`.
 
 Exit codes: `0` nothing failed, `1` at least one control failed, `2` the
 `[harden]` settings cannot be used (unknown parameter, value outside the
-baseline's bounds, unknown level). A broken policy never reads as a passing one.
+baseline's bounds, unknown level) or the path does not exist. A broken policy never reads as a passing one.
 
 ## `harden info`
 

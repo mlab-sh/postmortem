@@ -107,6 +107,7 @@ two weaker signals together such as a shell plus base64 (Medium). An ordinary
 | Exit | When |
 | --- | --- |
 | `1` | A script looks hostile, or `--fail-on-pending` and something awaits approval. |
+| `2` | No supported ecosystem found, or any other error. |
 | `0` | Otherwise. Merely-pending does not fail by default: a fresh project has everything pending, and that is not a finding. |
 
 ## `postmortem hook`

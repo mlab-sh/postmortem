@@ -58,8 +58,22 @@ mod why;
 use anyhow::Result;
 use clap::Parser;
 
-fn main() -> Result<()> {
+/// 0 = ran, nothing to report; 1 = a check failed (each command exits with it
+/// itself); 2 = the run could not do what was asked. Returning the `Result`
+/// from `main` would exit 1 on any error, and CI could not tell a mistyped path
+/// from a real risk.
+fn main() -> std::process::ExitCode {
     quiet_broken_pipe();
+    match run() {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("Error: {e:?}");
+            std::process::ExitCode::from(2)
+        }
+    }
+}
+
+fn run() -> Result<()> {
     let cli = cli::Cli::parse();
     settings::set_cli_overrides(settings::NetworkOverrides {
         proxy: cli.proxy,

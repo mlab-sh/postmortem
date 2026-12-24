@@ -10,7 +10,7 @@ postmortem licenses . --unknown-only           # the actionable subset
 postmortem licenses . --deny AGPL-3.0          # fail the build on copyleft
 ```
 
-Exits **1** on a policy violation, so it drops into CI as its own step.
+Exits **1** on a policy violation (**2** on an error), so it drops into CI as its own step.
 
 ## Output
 

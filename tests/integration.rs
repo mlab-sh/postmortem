@@ -1047,6 +1047,56 @@ fn a_pinned_lockfile_resolves_its_parent_project() {
     );
 }
 
+/// 1 is for a failed check. A mistyped path or a directory with nothing to read
+/// exits 2 from every command, and always says why.
+#[test]
+fn an_error_exits_2_with_a_message() {
+    let empty = std::env::temp_dir().join(format!("pm-empty-{}", std::process::id()));
+    std::fs::create_dir_all(&empty).unwrap();
+    let empty_s = empty.to_str().unwrap();
+    let missing = empty.join("nope");
+    let missing_s = missing.to_str().unwrap();
+    let good = fixture("clean-node");
+    let good = good.to_str().unwrap();
+
+    let mut runs = vec![
+        vec!["harden", missing_s],
+        vec!["scan", missing_s, good],
+        vec!["tree", missing_s, good],
+        vec!["hunt", "x@1.0.0", "--in", missing_s],
+    ];
+    for path in [missing_s, empty_s] {
+        for cmd in ["scan", "tree", "audit", "sbom", "licenses", "scripts", "fix"] {
+            runs.push(vec![cmd, path]);
+        }
+        runs.push(vec!["why", "x", path]);
+        runs.push(vec!["diff", path, path]);
+    }
+    let results: Vec<_> = runs
+        .iter()
+        .map(|args| (args, cmd_output(args)))
+        .collect();
+    std::fs::remove_dir_all(&empty).ok();
+    for (args, (exit, stderr)) in results {
+        assert_eq!(exit, 2, "{args:?}: {stderr}");
+        assert!(
+            stderr.contains("cannot resolve") || stderr.contains("no supported ecosystem"),
+            "{args:?} must say why: {stderr:?}"
+        );
+    }
+}
+
+fn cmd_output(args: &[&str]) -> (i32, String) {
+    let out = Command::new(bin())
+        .args(args)
+        .output()
+        .expect("postmortem binary did not run");
+    (
+        out.status.code().unwrap_or(-1),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    )
+}
+
 #[test]
 fn an_unusable_target_is_a_configuration_error_not_a_clean_run() {
     // A file postmortem can't read as a manifest, alongside a project that

@@ -65,7 +65,7 @@ When only some packages are missing (often builds for another platform), an
 | --- | --- |
 | `0` | Scanned; nothing at or above `--severity`. |
 | `1` | A finding met or exceeded `--severity` (gate tripped). |
-| `2` | No supported ecosystem was found at any path. |
+| `2` | No supported ecosystem was found at any path, a path does not exist, or any other error. |
 
 ## Suppressing findings
 

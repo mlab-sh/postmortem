@@ -312,7 +312,7 @@ fn prepare(args: &cli::AuditArgs, ui: &ui::Ui) -> Result<Prepared> {
         .canonicalize()
         .with_context(|| format!("cannot resolve path {}", path.display()))?;
     let Some((detected, deps, diags)) = detect_and_parse(&root, ui, &omit)? else {
-        std::process::exit(2);
+        anyhow::bail!("no supported ecosystem detected at {}", root.display());
     };
     Ok(Prepared {
         label: root.display().to_string(),

@@ -101,7 +101,7 @@ snippets are emitted ready to paste. A test pins this.
 | --- | --- |
 | `0` | Nothing outstanding, or `--no-fail`. |
 | `1` | Advisories remain — so it drops into CI as a blocking step. |
-| `2` | No supported ecosystem found. |
+| `2` | No supported ecosystem found, or any other error (bad path, advisory lookup failed). |
 
 An ecosystem the advisory API cannot read is reported as **unassessed**, not
 clean.

@@ -84,7 +84,8 @@ postmortem tree packages/api packages/web services/worker/go.mod \
 
 A target is a project directory, or an explicit manifest/lockfile that pins one
 ecosystem and one lockfile flavor - see [Targets](Tree#targets-directories-and-pinned-lockfiles).
-An unreadable target exits `2`; it is never skipped silently.
+An unreadable target exits `2`; it is never skipped silently. Every command keeps
+`1` for a failed check and `2` for an error, so CI can tell a risk from a typo.
 
 In the GitHub Action, use the newline-separated `paths` input (it replaces
 `path`); `--allow-multiple` is added for you when a machine format needs it:
