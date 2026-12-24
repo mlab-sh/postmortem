@@ -231,8 +231,8 @@ postmortem scan . --webhook https://collector.example/postmortem
 
 | Flags | Behaviour |
 | --- | --- |
-| `--json` | Written where it always went (stdout with `-o -`, otherwise a file). |
-| `--webhook URL` | Delivered. Nothing is printed and no file is written. |
+| `--json` | Written to `-o`, else to stdout when it is redirected (`\|`, `>`, CI), else to a dated file. |
+| `--webhook URL` | Delivered. Nothing is printed and no file is written (`sbom`, which has no other output, still writes its own). |
 | both | Written **and** delivered. |
 
 Asking only for the webhook writes nothing on purpose: a caller that wanted a

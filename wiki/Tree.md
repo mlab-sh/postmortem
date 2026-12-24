@@ -72,7 +72,7 @@ postmortem tree . --online --vulns      # reputation + CVEs together
 | `--vulns` | Query known vulnerabilities via `vuln.mlab.sh` (network). |
 | `--json` / `--sarif` / `--html` | Emit the resolved forest as JSON, SARIF for Code Scanning, or a self-contained HTML report. One target only, unless `--allow-multiple`. |
 | `--allow-multiple` | Allow `--json`/`--sarif` with several targets - **the output shape changes**, see [Several targets](#several-targets). |
-| `-o, --output <FILE>` | Output file (`-` = stdout). |
+| `-o, --output <FILE>` | Output file (`-` = stdout). Defaults to stdout when it is redirected, and to a dated file on a terminal. |
 | `--omit <dev\|optional>` | Drop a dependency set. Repeatable. A package reachable from production is always kept — see [Dependency scopes](Dependency-Scopes). |
 | `--no-progress` | Disable the animated progress UI. |
 | **Gate flags** | `--max-risk` `--max-dep` `--max-high` `--max-sus` `--max-vulns` `--fail-on-vuln` `--allow` `--baseline` `--config` - see [CI gate](CI-Gate). |

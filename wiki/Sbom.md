@@ -6,9 +6,9 @@ so producing a standard, portable bill of materials is a thin projection of what
 [`tree`](Tree) already computes.
 
 ```bash
-postmortem sbom <path>                 # writes postmortem-sbom-[date].json
+postmortem sbom <path>                 # on a terminal: writes postmortem-sbom-[date].json
 postmortem sbom <path> -o sbom.json    # to a named file
-postmortem sbom <path> -o -            # to stdout
+postmortem sbom <path> -o -            # to stdout, as does `| jq` or `> file`
 ```
 
 ## What it emits
@@ -77,7 +77,7 @@ consumer:
 
 | Flag | Description |
 | --- | --- |
-| `-o`, `--output` | Output file (`-` for stdout). Defaults to a dated file in the cwd. |
+| `-o`, `--output` | Output file (`-` for stdout). Defaults to stdout when it is redirected, and to a dated file in the cwd on a terminal. |
 | `--online` | Resolve licenses the lockfile does not record (network). Adds no request beyond the ones repo resolution already makes. |
 | `--omit <dev\|optional>` | Drop a dependency set. Repeatable. A package reachable from production is always kept — see [Dependency scopes](Dependency-Scopes). |
 | `--no-progress` | Disable the animated progress UI. |

@@ -49,7 +49,7 @@ When only some packages are missing (often builds for another platform), an
 | --- | --- |
 | `--json` / `--html` / `--sarif` | Emit a machine format instead of the terminal view. SARIF feeds GitHub Code Scanning. |
 | `--webhook <URL>` | POST the JSON report to a collector instead of printing it - see [Configuration](Configuration). With `--html` or `--sarif`, that file is written too. |
-| `-o, --output <FILE>` | Write to a file (`-` forces stdout). Defaults to `postmortem-report-[date].<ext>`. |
+| `-o, --output <FILE>` | Write to a file (`-` forces stdout). Defaults to stdout when it is redirected, and to `postmortem-report-[date].<ext>` on a terminal. |
 | `--severity <SEV>` | Minimum severity that trips a non-zero exit (CI gate). Default: `high`. |
 | `--baseline <FILE>` | Report, and gate on, only the findings absent from a prior `scan --json`. See [Only new findings](#only-new-findings). |
 | `--details` | Terminal only: one line per finding. By default critical and high findings have their own line, and the others are grouped into one line per package. |

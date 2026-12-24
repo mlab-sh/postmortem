@@ -1,5 +1,6 @@
 use anyhow::Result;
 use clap::{Args, Parser, Subcommand, ValueEnum};
+use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 
 use crate::model::{Category, Scope, Severity};
@@ -184,7 +185,8 @@ pub struct HardenArgs {
     #[arg(long, value_name = "URL")]
     pub webhook: Option<String>,
 
-    /// Write output to file. Pass `-` to force stdout.
+    /// Write output to file. Pass `-` to force stdout, the default when stdout
+    /// is redirected; on a terminal, a dated file in the cwd.
     #[arg(short, long)]
     pub output: Option<PathBuf>,
 
@@ -299,7 +301,8 @@ pub struct ScriptsArgs {
     #[arg(long, value_name = "URL")]
     pub webhook: Option<String>,
 
-    /// Write output to file. Pass `-` to force stdout.
+    /// Write output to file. Pass `-` to force stdout, the default when stdout
+    /// is redirected; on a terminal, a dated file in the cwd.
     #[arg(short, long)]
     pub output: Option<PathBuf>,
 
@@ -344,7 +347,8 @@ pub struct GhostArgs {
     #[arg(long, value_name = "URL")]
     pub webhook: Option<String>,
 
-    /// Write output to file. Pass `-` to force stdout.
+    /// Write output to file. Pass `-` to force stdout, the default when stdout
+    /// is redirected; on a terminal, a dated file in the cwd.
     #[arg(short, long)]
     pub output: Option<PathBuf>,
 
@@ -385,7 +389,8 @@ pub struct HuntArgs {
     #[arg(long, value_name = "URL")]
     pub webhook: Option<String>,
 
-    /// Write output to file. Pass `-` to force stdout.
+    /// Write output to file. Pass `-` to force stdout, the default when stdout
+    /// is redirected; on a terminal, a dated file in the cwd.
     #[arg(short, long)]
     pub output: Option<PathBuf>,
 
@@ -421,7 +426,8 @@ pub struct TimelineArgs {
     #[arg(long, value_name = "URL")]
     pub webhook: Option<String>,
 
-    /// Write output to file. Pass `-` to force stdout.
+    /// Write output to file. Pass `-` to force stdout, the default when stdout
+    /// is redirected; on a terminal, a dated file in the cwd.
     #[arg(short, long)]
     pub output: Option<PathBuf>,
 
@@ -458,7 +464,8 @@ pub struct AllowlistArgs {
     #[arg(long, value_name = "URL")]
     pub webhook: Option<String>,
 
-    /// Write output to file. Pass `-` to force stdout.
+    /// Write output to file. Pass `-` to force stdout, the default when stdout
+    /// is redirected; on a terminal, a dated file in the cwd.
     #[arg(short, long)]
     pub output: Option<PathBuf>,
 
@@ -497,7 +504,8 @@ pub struct FixArgs {
     #[arg(long, value_name = "URL")]
     pub webhook: Option<String>,
 
-    /// Write output to file. Pass `-` to force stdout.
+    /// Write output to file. Pass `-` to force stdout, the default when stdout
+    /// is redirected; on a terminal, a dated file in the cwd.
     #[arg(short, long)]
     pub output: Option<PathBuf>,
 
@@ -726,7 +734,8 @@ pub struct DiffArgs {
     #[arg(long, value_name = "URL")]
     pub webhook: Option<String>,
 
-    /// Write output to file. Pass `-` to force stdout.
+    /// Write output to file. Pass `-` to force stdout, the default when stdout
+    /// is redirected; on a terminal, a dated file in the cwd.
     #[arg(short, long)]
     pub output: Option<PathBuf>,
 
@@ -759,8 +768,9 @@ pub struct SbomArgs {
     #[arg(long, value_name = "REF", conflicts_with = "path")]
     pub image: Option<String>,
 
-    /// Write output to file. Pass `-` for stdout. When omitted, a file named
-    /// `postmortem-sbom-[MM.DD.YYYY-HH.MM].json` is written in the cwd.
+    /// Write output to file. Pass `-` for stdout, the default when stdout is
+    /// redirected. On a terminal, defaults to a file named
+    /// `postmortem-sbom-[MM.DD.YYYY-HH.MM].json` in the cwd.
     #[arg(short, long)]
     pub output: Option<PathBuf>,
 
@@ -817,7 +827,8 @@ pub struct WhyArgs {
     #[arg(long, value_name = "URL")]
     pub webhook: Option<String>,
 
-    /// Write output to file. Pass `-` to force stdout.
+    /// Write output to file. Pass `-` to force stdout, the default when stdout
+    /// is redirected; on a terminal, a dated file in the cwd.
     #[arg(short, long)]
     pub output: Option<PathBuf>,
 
@@ -899,7 +910,8 @@ pub struct AuditArgs {
     #[arg(long, conflicts_with = "json")]
     pub gitlab: bool,
 
-    /// Write output to file. Pass `-` to force stdout.
+    /// Write output to file. Pass `-` to force stdout, the default when stdout
+    /// is redirected; on a terminal, a dated file in the cwd.
     #[arg(short, long)]
     pub output: Option<PathBuf>,
 
@@ -990,7 +1002,8 @@ pub struct LicensesArgs {
     #[arg(long, value_name = "URL")]
     pub webhook: Option<String>,
 
-    /// Write output to file. Pass `-` to force stdout.
+    /// Write output to file. Pass `-` to force stdout, the default when stdout
+    /// is redirected; on a terminal, a dated file in the cwd.
     #[arg(short, long)]
     pub output: Option<PathBuf>,
 
@@ -1165,8 +1178,9 @@ pub struct TreeArgs {
     #[arg(long, conflicts_with_all = ["json", "gitlab"])]
     pub html: bool,
 
-    /// Write output to file. Pass `-` to force stdout. When omitted for --json a
-    /// file named `postmortem-tree-[MM.DD.YYYY-HH.MM].json` is written in the cwd.
+    /// Write output to file. Pass `-` to force stdout, the default when stdout
+    /// is redirected. On a terminal, a machine format defaults to a file named
+    /// `postmortem-tree-[MM.DD.YYYY-HH.MM].<ext>` in the cwd.
     #[arg(short, long)]
     pub output: Option<PathBuf>,
 
@@ -1296,9 +1310,9 @@ pub struct ScanArgs {
     #[arg(long, conflicts_with_all = ["json", "html"])]
     pub sarif: bool,
 
-    /// Write output to file. Pass `-` to force stdout. When omitted for
-    /// `--json` / `--html` / `--sarif`, a file named
-    /// `postmortem-report-[MM.DD.YYYY-HH.MM].<ext>` is written in the cwd.
+    /// Write output to file. Pass `-` to force stdout, the default when stdout
+    /// is redirected. On a terminal, a machine format defaults to a file named
+    /// `postmortem-report-[MM.DD.YYYY-HH.MM].<ext>` in the cwd.
     #[arg(short, long)]
     pub output: Option<PathBuf>,
 
@@ -1407,13 +1421,16 @@ impl OutputTarget {
         match user_choice {
             Some(p) if p.as_os_str() == "-" => OutputTarget::Stdout,
             Some(p) => OutputTarget::File(p.to_path_buf()),
+            // `--json | jq` and `--json > f` get the report; only a person at a
+            // terminal, who would see it scroll past, gets a dated file.
+            None if !std::io::stdout().is_terminal() => OutputTarget::Stdout,
             None => OutputTarget::File(default_named(stem, ext)),
         }
     }
 
     /// Emit a machine-readable report.
     ///
-    /// `--json` writes it where it always went; `--webhook` delivers it. Asking
+    /// `--json` writes it to its [`OutputTarget`]; `--webhook` delivers it. Asking
     /// only for the webhook delivers and writes nothing — a caller that wanted
     /// a file would have said so.
     pub fn emit(
@@ -1457,4 +1474,16 @@ pub fn default_named(stem: &str, ext: &str) -> PathBuf {
     // where that bites. One format on every platform, so the docs stay honest.
     let stamp = chrono::Local::now().format("%m.%d.%Y-%H.%M");
     PathBuf::from(format!("postmortem-{stem}-[{stamp}].{ext}"))
+}
+
+#[cfg(test)]
+mod output_tests {
+    use super::*;
+
+    #[test]
+    fn the_default_file_is_dated_and_legal_on_windows() {
+        let name = default_named("report", "json").display().to_string();
+        assert!(name.starts_with("postmortem-report-[") && name.ends_with("].json"), "{name}");
+        assert!(!name.contains(':'), "{name}");
+    }
 }

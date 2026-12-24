@@ -772,6 +772,40 @@ fn sarif_output_is_well_formed() {
     }
 }
 
+/// `postmortem <cmd> --json | jq` works without `-o -`, and leaves no file.
+#[test]
+fn a_redirected_report_goes_to_stdout() {
+    let cwd = std::env::temp_dir().join(format!("pm-stdout-{}", std::process::id()));
+    std::fs::create_dir_all(&cwd).unwrap();
+    let dir = fixture("clean-node");
+    let dir = dir.to_str().unwrap();
+    for args in [
+        &["scan", dir, "--json"][..],
+        &["scan", dir, "--sarif"],
+        &["tree", dir, "--json"],
+        &["tree", dir, "--gitlab"],
+        &["audit", dir, "--json"],
+        &["sbom", dir],
+        &["licenses", dir, "--json"],
+        &["why", "leftpad-clean", dir, "--json"],
+        &["diff", dir, dir, "--json"],
+        &["scripts", dir, "--json"],
+        &["harden", dir, "--json"],
+        &["hunt", "x@1.0.0", "--in", dir, "--json"],
+    ] {
+        let out = Command::new(bin())
+            .args(args)
+            .current_dir(&cwd)
+            .output()
+            .expect("postmortem binary did not run");
+        let parsed = serde_json::from_slice::<Value>(&out.stdout);
+        assert!(parsed.is_ok(), "{args:?}: stdout must be the report alone");
+    }
+    let left = std::fs::read_dir(&cwd).unwrap().count();
+    std::fs::remove_dir_all(&cwd).ok();
+    assert_eq!(left, 0, "no file is written");
+}
+
 /// `scan` and `tree` accepted `--webhook` and ignored it: they must deliver what `--json`
 /// writes, print nothing, keep the gate's exit code, and fail if undelivered.
 #[test]
@@ -896,52 +930,6 @@ fn sarif_includes_enrich_url_when_flag_set() {
         has_enrich,
         "expected at least one result with properties.enrichUrl"
     );
-}
-
-#[test]
-fn default_output_filename_when_no_dash_o() {
-    // Run in a fresh temp cwd so we can assert exactly one file was created.
-    let tmp = std::env::temp_dir().join(format!("postmortem-it-default-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&tmp);
-    std::fs::create_dir_all(&tmp).unwrap();
-
-    let out = cmd()
-        .arg(fixture("clean-node"))
-        .arg("--json")
-        .current_dir(&tmp)
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "stderr: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-
-    // stdout must be empty — JSON should have gone to a file.
-    assert!(
-        out.stdout.is_empty(),
-        "stdout should be empty when defaulting to file"
-    );
-
-    // Stderr advertises the file path.
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(stderr.contains("wrote") && stderr.contains("bytes to"));
-
-    // Exactly one file in the cwd, matching the timestamped pattern.
-    let entries: Vec<_> = std::fs::read_dir(&tmp).unwrap().flatten().collect();
-    assert_eq!(entries.len(), 1, "expected exactly one output file in cwd");
-    let fname = entries[0].file_name().into_string().unwrap();
-    assert!(
-        fname.starts_with("postmortem-report-[") && fname.ends_with("].json"),
-        "filename does not match expected pattern: {fname}"
-    );
-
-    // The file is valid JSON
-    let body = std::fs::read_to_string(entries[0].path()).unwrap();
-    let v: Value = serde_json::from_str(&body).unwrap();
-    assert_eq!(v["schema_version"], 3);
-
-    let _ = std::fs::remove_dir_all(&tmp);
 }
 
 #[test]

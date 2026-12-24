@@ -30,6 +30,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   set where the HTTP agent is built, so the calls that still went out as
   `ureq/2.12.1` (vuln.mlab.sh, the Arch Security Tracker, the vcpkg baseline)
   send it too. Nothing else is added: no identifier, no usage data.
+- **Reports go to stdout when it is redirected.** Without `-o`, `--json`,
+  `--html`, `--sarif`, `--gitlab` and `sbom` always wrote a dated file in the
+  current directory, so `postmortem scan . --json | jq` read nothing. They still
+  do on a terminal. **A CI job that collected `postmortem-*.json` must now pass
+  `-o <file>`.**
 - **An error exits 2, never 1.** `sbom`, `licenses`, `why`, `diff`, `scripts`,
   `fix`, `ghost`, `hunt`, `harden` and the rest returned 1 for a mistyped path,
   the code of a failed check. **1 now only means that a check failed.** A script
