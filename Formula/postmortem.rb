@@ -1,26 +1,26 @@
 class Postmortem < Formula
   desc "Supply-chain scanner. Flags malicious install code, typosquats, and shady provenance across your dependencies and your OS packages. Repo-reputation scoring, known-CVE intel, no telemetry."
   homepage "https://github.com/mlab-sh/postmortem"
-  version "2.9.3"
+  version "2.10.0"
   license "Apache-2.0"
 
   on_macos do
     if Hardware::CPU.arm?
       url "https://github.com/mlab-sh/postmortem/releases/download/v#{version}/postmortem-#{version}-aarch64-apple-darwin.tar.gz"
-      sha256 "681605f72b6e4691661894775afabec598636faeac3b4a60eba5e536e6132c71"
+      sha256 "a66e0ce28450042121005020ca25faf43cc6f01eaa0839bdf34877c613c3bb7c"
     else
       url "https://github.com/mlab-sh/postmortem/releases/download/v#{version}/postmortem-#{version}-x86_64-apple-darwin.tar.gz"
-      sha256 "f7d28b64bd741cb6aaa82053c4acddb25e8f9fe7b216fab15aca21d80e59dc4d"
+      sha256 "5aa46353aa9cff8202c2a87b1dc5e213c21f66924850f83fd5302647f5afc206"
     end
   end
 
   on_linux do
     if Hardware::CPU.intel?
       url "https://github.com/mlab-sh/postmortem/releases/download/v#{version}/postmortem-#{version}-x86_64-unknown-linux-gnu.tar.gz"
-      sha256 "4e4d7f1dd85a89398e045ff595d1a898c52e1e33feb3c523a90a6125a7a97a39"
+      sha256 "dfbe773cb4ed2032a8103abca7137349fe906a33896b1131b5be9c876da4dc0c"
     elsif Hardware::CPU.arm?
       url "https://github.com/mlab-sh/postmortem/releases/download/v#{version}/postmortem-#{version}-aarch64-unknown-linux-gnu.tar.gz"
-      sha256 "e0930382576fe623f39cb361266da37ef42a5048d130aaab156457018373e0a9"
+      sha256 "5785935f8756d82504d50fdd80ca600f577d80b7b773f6cf0902fe774e25fd68"
     end
   end
 
