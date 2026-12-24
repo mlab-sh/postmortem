@@ -496,10 +496,10 @@ mod tests {
         // passed it happily; only parsing catches that class of bug.
         for p in [Platform::Github, Platform::Gitlab, Platform::Azure] {
             let out = render(p, "v1.0.0");
-            let parsed: Result<serde_yaml::Value, _> = serde_yaml::from_str(&out);
+            let parsed: Result<crate::yaml::Value, _> = crate::yaml::from_str(&out);
             assert!(parsed.is_ok(), "{p} is not valid YAML: {:?}", parsed.err());
             assert!(
-                parsed.unwrap().is_mapping(),
+                parsed.unwrap().as_mapping().is_some(),
                 "{p} did not parse to a mapping"
             );
         }
@@ -510,18 +510,19 @@ mod tests {
         // Verified against the parsed document rather than a substring: the
         // path under artifacts.reports.dependency_scanning is the contract, and
         // a typo there yields a green pipeline with an empty widget.
-        let doc: serde_yaml::Value =
-            serde_yaml::from_str(&render(Platform::Gitlab, "v1.0.0")).unwrap();
-        let job = &doc["postmortem"];
+        let doc: crate::yaml::Value =
+            crate::yaml::from_str(&render(Platform::Gitlab, "v1.0.0")).unwrap();
+        fn at<'a>(v: &'a crate::yaml::Value, path: &[&str]) -> &'a str {
+            path.iter().fold(v, |v, k| v.get(k).unwrap()).as_str().unwrap()
+        }
+        let job = doc.get("postmortem").unwrap();
         assert_eq!(
-            job["artifacts"]["reports"]["dependency_scanning"]
-                .as_str()
-                .unwrap(),
+            at(job, &["artifacts", "reports", "dependency_scanning"]),
             "gl-dependency-scanning-report.json"
         );
-        assert_eq!(job["artifacts"]["when"].as_str().unwrap(), "always");
+        assert_eq!(at(job, &["artifacts", "when"]), "always");
         // And the script must actually write to that same path.
-        let script = serde_yaml::to_string(&job["script"]).unwrap();
+        let script = crate::yaml::to_string(job.get("script").unwrap()).unwrap();
         assert!(script.contains("gl-dependency-scanning-report.json"));
     }
 
@@ -529,11 +530,11 @@ mod tests {
     fn azure_publishes_the_directory_the_scan_writes_to() {
         // Same class of contract: the SARIF is written under
         // CodeAnalysisLogs and the publish task must point at that directory.
-        let doc: serde_yaml::Value =
-            serde_yaml::from_str(&render(Platform::Azure, "v1.0.0")).unwrap();
-        let steps = doc["steps"].as_sequence().unwrap();
-        let script = serde_yaml::to_string(&steps[1]).unwrap();
-        let publish = serde_yaml::to_string(&steps[2]).unwrap();
+        let doc: crate::yaml::Value =
+            crate::yaml::from_str(&render(Platform::Azure, "v1.0.0")).unwrap();
+        let steps = doc.get("steps").unwrap().as_sequence().unwrap();
+        let script = crate::yaml::to_string(&steps[1]).unwrap();
+        let publish = crate::yaml::to_string(&steps[2]).unwrap();
         assert!(script.contains("CodeAnalysisLogs/postmortem.sarif"));
         assert!(publish.contains("CodeAnalysisLogs"));
     }

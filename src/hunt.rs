@@ -629,8 +629,8 @@ pub fn exposed(o: &Outcome) -> usize {
 }
 
 fn day(ts: i64) -> String {
-    chrono::DateTime::from_timestamp(ts, 0)
-        .map(|d| d.format("%Y-%m-%d").to_string())
+    jiff::Timestamp::from_second(ts)
+        .map(|d| d.strftime("%Y-%m-%d").to_string())
         .unwrap_or_default()
 }
 
@@ -683,7 +683,7 @@ pub fn render(o: &Outcome, targets: &[Target], discovery: (usize, u128), elapsed
                     Some(t) => (short(t), (t.date - w.from.date) / 86_400),
                     None => (
                         "HEAD".red().to_string(),
-                        (chrono::Utc::now().timestamp() - w.from.date) / 86_400,
+                        (jiff::Timestamp::now().as_second() - w.from.date) / 86_400,
                     ),
                 };
                 println!(

@@ -8,7 +8,7 @@
 //! a job; GitLab project variables reach every job unless scoped. Each parser
 //! records *why* an install step can see a secret, in that platform's terms.
 
-use serde_yaml::Value;
+use crate::yaml::Value;
 
 use super::repo::{Ci, Repo, TextFile, ci_platform, is_install_command};
 
@@ -116,7 +116,7 @@ fn scalar(v: &Value) -> Option<String> {
 }
 
 fn dump(v: Option<&Value>) -> String {
-    v.and_then(|v| serde_yaml::to_string(v).ok()).unwrap_or_default()
+    v.and_then(|v| crate::yaml::to_string(v).ok()).unwrap_or_default()
 }
 
 /// A script as lines, whether written as one block, a list, or nested lists
@@ -157,9 +157,7 @@ fn secret_refs(text: &str) -> Vec<String> {
 }
 
 fn yaml_docs(text: &str) -> Vec<Value> {
-    serde_yaml::Deserializer::from_str(text)
-        .filter_map(|d| serde::Deserialize::deserialize(d).ok())
-        .collect()
+    crate::yaml::documents(text).into_iter().flatten().collect()
 }
 
 /// A lockfile named in a cache key or its file list.
@@ -182,7 +180,7 @@ fn dependency_cache(paths: &str, key: &str) -> bool {
 // ------------------------------------------------------ GitHub Actions ----
 
 fn gha(ci: Ci, f: &TextFile, p: &mut Pipelines) -> bool {
-    let Ok(doc) = serde_yaml::from_str::<Value>(&f.text) else { return false };
+    let Ok(doc) = crate::yaml::from_str::<Value>(&f.text) else { return false };
     let workflow_secret = dump(doc.get("env")).contains("secrets.");
     let pr_target = dump(doc.get("on")).contains("pull_request_target");
     let Some(jobs) = doc.get("jobs").and_then(Value::as_mapping) else { return true };
@@ -258,7 +256,7 @@ fn gitlab(f: &TextFile, p: &mut Pipelines) -> bool {
         }
         for (k, job) in map {
             let Some(name) = scalar(k) else { continue };
-            if GITLAB_KEYWORDS.contains(&name.as_str()) || !job.is_mapping() {
+            if GITLAB_KEYWORDS.contains(&name.as_str()) || job.as_mapping().is_none() {
                 continue;
             }
             let before = job.get("before_script").map(|b| script_lines(Some(b))).unwrap_or_else(|| default_before.clone());
@@ -332,7 +330,7 @@ fn gitlab_cache(f: &TextFile, job: &str, c: &Value, p: &mut Pipelines) {
 // ----------------------------------------------------------- Azure Pipelines ----
 
 fn azure(f: &TextFile, p: &mut Pipelines) -> bool {
-    let Ok(doc) = serde_yaml::from_str::<Value>(&f.text) else { return false };
+    let Ok(doc) = crate::yaml::from_str::<Value>(&f.text) else { return false };
     azure_walk(&doc, "pipeline", f, p);
     true
 }
@@ -390,7 +388,7 @@ fn azure_step(s: &Value, job: &str, f: &TextFile, p: &mut Pipelines) {
 // -------------------------------------------------------------- CircleCI ----
 
 fn circle(f: &TextFile, p: &mut Pipelines) -> bool {
-    let Ok(doc) = serde_yaml::from_str::<Value>(&f.text) else { return false };
+    let Ok(doc) = crate::yaml::from_str::<Value>(&f.text) else { return false };
     // Which jobs run with a context, from every workflow that schedules them.
     let mut contexts: std::collections::BTreeMap<String, Vec<String>> = Default::default();
     for wf in doc.get("workflows").and_then(Value::as_mapping).into_iter().flat_map(|m| m.values()) {
@@ -443,7 +441,7 @@ fn circle(f: &TextFile, p: &mut Pipelines) -> bool {
 const BITBUCKET_PREDEFINED: &[&str] = &["node", "pip", "composer", "maven", "gradle", "dotnetcore", "sbt", "ivy2", "yarn"];
 
 fn bitbucket(f: &TextFile, p: &mut Pipelines) -> bool {
-    let Ok(doc) = serde_yaml::from_str::<Value>(&f.text) else { return false };
+    let Ok(doc) = crate::yaml::from_str::<Value>(&f.text) else { return false };
     let custom = doc.get("definitions").and_then(|d| d.get("caches")).and_then(Value::as_mapping).cloned().unwrap_or_default();
     let mut steps = Vec::new();
     collect_key(doc.get("pipelines"), "step", &mut steps);

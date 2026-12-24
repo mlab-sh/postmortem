@@ -51,7 +51,6 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = "0.8"
 anyhow = "1"
-thiserror = "1"
 walkdir = "2"
 ignore = "0.4"
 regex = "1"
@@ -59,7 +58,7 @@ aho-corasick = "1"
 memchr = "2"
 owo-colors = "4"
 comfy-table = { version = "7", features = ["custom_styling"] }
-chrono = { version = "0.4", default-features = false, features = ["clock"] }
+jiff = { version = "1.1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
 indicatif = "0.18"
 ureq = "2"
 # Already in the tree through ureq (same features, so nothing new is built);
@@ -67,7 +66,7 @@ ureq = "2"
 rustls = { version = "0.23", default-features = false, features = ["ring", "logging", "std", "tls12"] }
 rustls-pki-types = { version = "1", features = ["std"] }
 webpki-roots = "0.26"
-serde_yaml = "0.9"
+serde-saphyr = { version = "3.1", default-features = false, features = ["serialize", "deserialize"] }
 # Already in the tree through ureq; used directly to read apk's scripts archive.
 flate2 = "1"
 # Already in the tree through rustls; SHA-256 for the Base58Check of a Bitcoin
@@ -78,9 +77,6 @@ ring = "0.17"
 lto = "thin"
 codegen-units = 1
 strip = true
-
-[dev-dependencies]
-serde_yaml = "0.9"
 
 # The release profile strips symbols, which leaves a profiler with nothing but
 # addresses. This one is the release build with the symbol table kept, so

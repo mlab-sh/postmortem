@@ -16,7 +16,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 use serde::Deserialize;
-use serde_yaml::Value;
+use crate::yaml::Value;
 
 use super::YamlMap;
 
@@ -24,7 +24,7 @@ use crate::model::{DepRef, Dependency, Ecosystem, LicenseSource, Scope};
 
 /// The subset of a pnpm lockfile the parser reads. Everything is optional: the
 /// layout moved across majors, and a field one version lacks must read as
-/// absent, not fail the parse. Leaves stay `serde_yaml::Value` so a non-string
+/// absent, not fail the parse. Leaves stay `crate::yaml::Value` so a non-string
 /// scalar is skipped exactly as `Value::as_str` skipped it before.
 #[derive(Deserialize)]
 struct Lock {
@@ -190,11 +190,8 @@ pub fn parse(path: &Path) -> Result<Vec<Dependency>> {
 /// `importers`/`packages`), `---`, then the project lockfile. The project one is
 /// always last; a single-document file is unchanged.
 fn lock_document(text: &str) -> Result<Lock> {
-    let mut last = None;
-    for de in serde_yaml::Deserializer::from_str(text) {
-        last = Some(Lock::deserialize(de)?);
-    }
-    last.context("empty lockfile")
+    let docs = crate::yaml::documents(text).into_iter().collect::<Result<Vec<_>, _>>()?;
+    docs.into_iter().next_back().context("empty lockfile")
 }
 
 fn node(name: String, version: String) -> Dependency {

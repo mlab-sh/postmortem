@@ -34,7 +34,7 @@ struct LockedPackage {
     #[serde(default)]
     platform: String,
     #[serde(default)]
-    dependencies: BTreeMap<String, serde_yaml::Value>,
+    dependencies: BTreeMap<String, crate::yaml::Value>,
     #[serde(default)]
     url: Option<String>,
     #[serde(default)]
@@ -115,7 +115,7 @@ fn spec(entry: &str, pip: bool) -> Option<(Ecosystem, String, Option<String>)> {
 fn declared(path: &Path) -> Result<Vec<(Ecosystem, String, Option<String>)>> {
     let text =
         std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
-    let v: serde_yaml::Value = serde_yaml::from_str(&text)
+    let v: crate::yaml::Value = crate::yaml::from_str(&text)
         .with_context(|| format!("parsing {} as environment.yml", path.display()))?;
     let mut out = Vec::new();
     for d in v
@@ -125,8 +125,8 @@ fn declared(path: &Path) -> Result<Vec<(Ecosystem, String, Option<String>)>> {
         .flatten()
     {
         match d {
-            serde_yaml::Value::String(s) => out.extend(spec(s, false)),
-            serde_yaml::Value::Mapping(m) => {
+            crate::yaml::Value::String(s) => out.extend(spec(s, false)),
+            crate::yaml::Value::Mapping(m) => {
                 for pip in m
                     .get("pip")
                     .and_then(|p| p.as_sequence())
@@ -197,7 +197,7 @@ pub fn parse(manifest: Option<&Path>, lockfile: Option<&Path>) -> Result<Vec<Dep
 
     let text =
         std::fs::read_to_string(lock).with_context(|| format!("reading {}", lock.display()))?;
-    let lock: CondaLock = serde_yaml::from_str(&text)
+    let lock: CondaLock = crate::yaml::from_str(&text)
         .with_context(|| format!("parsing {} as conda-lock.yml", lock.display()))?;
     let direct: HashSet<(Ecosystem, String)> = declared
         .iter()

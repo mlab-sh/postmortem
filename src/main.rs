@@ -55,6 +55,7 @@ mod watch;
 mod encoding;
 mod webhook;
 mod why;
+mod yaml;
 
 use anyhow::Result;
 use clap::Parser;

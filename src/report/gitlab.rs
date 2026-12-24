@@ -99,9 +99,15 @@ fn lockfile_hint(ecosystem: &str) -> &'static str {
     }
 }
 
+/// A timestamp as GitLab's schema wants it: UTC, no zone, no fraction. Any other
+/// shape fails validation, and GitLab then ignores the whole report.
+pub fn time(t: jiff::Timestamp) -> String {
+    t.strftime("%Y-%m-%dT%H:%M:%S").to_string()
+}
+
 /// Render a resolved tree as a GitLab Dependency Scanning report.
 ///
-/// `started`/`ended` are RFC-3339 timestamps, passed in so this stays a pure
+/// `started`/`ended` come from [`time`], passed in so this stays a pure
 /// function. `plan` supplies the fix targets when one was computed; without it
 /// the `solution` field is simply absent rather than invented.
 pub fn render_tree(
@@ -229,6 +235,12 @@ mod tests {
             &render_tree(t, "2026-01-01T00:00:00Z", "2026-01-01T00:00:05Z", plan).unwrap(),
         )
         .unwrap()
+    }
+
+    #[test]
+    fn timestamps_match_the_gitlab_schema() {
+        let t = "2026-12-24T09:14:49.231921Z".parse().unwrap();
+        assert_eq!(time(t), "2026-12-24T09:14:49");
     }
 
     #[test]

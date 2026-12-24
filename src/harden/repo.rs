@@ -120,8 +120,8 @@ impl Repo {
         toml::from_str(&self.read(rel)?).ok()
     }
 
-    pub fn yaml(&self, rel: &str) -> Option<serde_yaml::Value> {
-        serde_yaml::from_str(&self.read(rel)?).ok()
+    pub fn yaml(&self, rel: &str) -> Option<crate::yaml::Value> {
+        crate::yaml::from_str(&self.read(rel)?).ok()
     }
 
     pub fn json(&self, rel: &str) -> Option<serde_json::Value> {

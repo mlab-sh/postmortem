@@ -202,11 +202,11 @@ fn hours(h: f64) -> String {
     }
 }
 
-fn ystr(v: &serde_yaml::Value) -> Option<String> {
+fn ystr(v: &crate::yaml::Value) -> Option<String> {
     match v {
-        serde_yaml::Value::String(s) => Some(s.clone()),
-        serde_yaml::Value::Number(n) => Some(n.to_string()),
-        serde_yaml::Value::Bool(b) => Some(b.to_string()),
+        crate::yaml::Value::String(s) => Some(s.clone()),
+        crate::yaml::Value::Number(n) => Some(n.to_string()),
+        crate::yaml::Value::Bool(b) => Some(b.to_string()),
         _ => None,
     }
 }
@@ -420,11 +420,11 @@ fn age_003(c: &Ctx) -> Outcome {
                 .map(|w| (format!("[[harden.waive]] {}", w.control), w.expires.clone())),
         );
     for (name, expires) in entries {
-        match expires.as_deref().map(|e| chrono::NaiveDate::parse_from_str(e, "%Y-%m-%d")) {
+        match expires.as_deref().map(|e| jiff::civil::Date::strptime("%Y-%m-%d", e)) {
             None => v.fail(format!("{name}: no expiry date")),
             Some(Err(_)) => v.fail(format!("{name}: expiry is not a YYYY-MM-DD date")),
             Some(Ok(d)) if d < c.today => v.info(format!("{name}: expired {d}, no longer applies")),
-            Some(Ok(d)) if (d - c.today).num_days() > max => {
+            Some(Ok(d)) if i64::from((d - c.today).get_days()) > max => {
                 v.fail(format!("{name}: expires {d}, more than {max} days from now"))
             }
             Some(Ok(d)) => v.pass(format!("{name}: expires {d}")),
@@ -1696,7 +1696,7 @@ fn renovate_json(text: &str) -> Option<serde_json::Value> {
     serde_json::from_str(&s).ok()
 }
 
-fn dependabot(r: &Repo) -> Option<(String, serde_yaml::Value)> {
+fn dependabot(r: &Repo) -> Option<(String, crate::yaml::Value)> {
     [".github/dependabot.yml", ".github/dependabot.yaml"].iter().find_map(|f| r.yaml(f).map(|y| (f.to_string(), y)))
 }
 
@@ -2163,7 +2163,7 @@ mod tests {
             deps: &[],
             online: None,
             vulns: Some(&[]),
-            today: chrono::NaiveDate::from_ymd_opt(2026, 10, 16).unwrap(),
+            today: jiff::civil::date(2026, 10, 16),
         };
         let status = |id: &str| run(id, &ctx).status;
         for (id, ..) in SUPPORT {
@@ -2202,7 +2202,7 @@ mod tests {
             deps: &[],
             online: None,
             vulns: None,
-            today: chrono::NaiveDate::from_ymd_opt(2026, 10, 16).unwrap(),
+            today: jiff::civil::date(2026, 10, 16),
         };
         let out = run(id, &ctx);
         std::fs::remove_dir_all(&dir).ok();

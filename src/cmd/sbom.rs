@@ -47,7 +47,7 @@ pub(crate) fn run_sbom(args: cli::SbomArgs) -> Result<()> {
         resolve::apply_licenses(&mut deps, &resolutions);
     }
     let name = name.as_str();
-    let timestamp = chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string();
+    let timestamp = jiff::Timestamp::now().strftime("%Y-%m-%dT%H:%M:%SZ").to_string();
     let bom = sbom::cyclonedx(name, &deps, &timestamp);
     let out = serde_json::to_string_pretty(&bom)?;
     cli::OutputTarget::emit(

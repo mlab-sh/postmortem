@@ -28,7 +28,7 @@
 //! ```
 
 use anyhow::{Context, Result};
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use serde::Deserialize;
 use std::path::Path;
 
@@ -223,7 +223,7 @@ pub enum Status {
     /// Still in force, with this many days left.
     Active(i64),
     /// Lapsed on this date; no longer suppresses.
-    Expired(NaiveDate),
+    Expired(Date),
     /// The `expires` value could not be parsed; treated as lapsed.
     Invalid(String),
 }
@@ -244,12 +244,12 @@ impl Status {
 ///
 /// Shared by the scan suppressions and the [`crate::gate`] allowlist so the two
 /// cannot drift — a date that lapses in one place must lapse in the other.
-pub fn expiry_status(expires: Option<&str>, today: NaiveDate) -> Status {
+pub fn expiry_status(expires: Option<&str>, today: Date) -> Status {
     let Some(raw) = expires.map(str::trim).filter(|s| !s.is_empty()) else {
         return Status::Permanent;
     };
-    match NaiveDate::parse_from_str(raw, "%Y-%m-%d") {
-        Ok(d) if d >= today => Status::Active((d - today).num_days()),
+    match jiff::civil::Date::strptime("%Y-%m-%d", raw) {
+        Ok(d) if d >= today => Status::Active((d - today).get_days().into()),
         Ok(d) => Status::Expired(d),
         Err(_) => Status::Invalid(raw.to_string()),
     }
@@ -296,7 +296,7 @@ pub fn script_approvals(root: &std::path::Path) -> Vec<Suppression> {
 /// expiry — they are bare strings in the schema — so they are reported as
 /// permanent rather than omitted. A listing that showed only the expirable ones
 /// would understate how much is being hidden.
-pub fn suppressions(cfg: &Config, today: NaiveDate) -> Vec<Suppression> {
+pub fn suppressions(cfg: &Config, today: Date) -> Vec<Suppression> {
     let mut out = Vec::new();
     for a in &cfg.gate.allow {
         out.push(Suppression {
@@ -369,7 +369,7 @@ impl Config {
     /// An `[[ignore]]` rule past its `expires` **stops suppressing** and is
     /// reported instead. That is the whole point of the date: an exception
     /// nobody renewed must resurface, not persist by default.
-    pub fn apply(&self, findings: Vec<Finding>, today: NaiveDate) -> Applied {
+    pub fn apply(&self, findings: Vec<Finding>, today: Date) -> Applied {
         let expired: Vec<String> = self
             .ignores
             .iter()
@@ -509,8 +509,8 @@ pub(crate) fn glob_regex(pattern: &str) -> Option<regex::Regex> {
 mod tests {
     use super::*;
 
-    fn today() -> NaiveDate {
-        NaiveDate::from_ymd_opt(2026, 8, 17).unwrap()
+    fn today() -> Date {
+        jiff::civil::date(2026, 8, 17)
     }
 
     /// The existing suppression tests predate expiry, so they run "as of today"

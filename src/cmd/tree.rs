@@ -57,7 +57,7 @@ mod osv_release {
 }
 
 pub(crate) fn run_tree(args: cli::TreeArgs) -> Result<()> {
-    let started = chrono::Utc::now();
+    let started = jiff::Timestamp::now();
     let machine =
         args.json || args.sarif || args.html || args.gitlab || args.webhook.is_some();
     if args.paths.len() > 1 && machine && !args.allow_multiple {
@@ -128,7 +128,7 @@ pub(crate) fn run_tree(args: cli::TreeArgs) -> Result<()> {
     } else {
         None
     };
-    let today = chrono::Local::now().date_naive();
+    let today = jiff::ZonedDateTime::now().date();
     let mut any_detected = false;
     let mut gate_tripped = false;
     let mut gate_misconfig = false;
@@ -434,8 +434,8 @@ pub(crate) fn run_tree(args: cli::TreeArgs) -> Result<()> {
             );
             let out = report::gitlab::render_tree(
                 &machine_trees[0],
-                &started.to_rfc3339(),
-                &chrono::Utc::now().to_rfc3339(),
+                &report::gitlab::time(started),
+                &report::gitlab::time(jiff::Timestamp::now()),
                 Some(&plan),
             )?;
             cli::OutputTarget::resolve_named(args.output.as_deref(), "tree", "json").write(&out)?;

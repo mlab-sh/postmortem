@@ -43,7 +43,7 @@ fn dep(name: String, version: String, eco: Ecosystem, direct: bool) -> Dependenc
 #[derive(Deserialize)]
 struct PodLock {
     #[serde(default, rename = "PODS")]
-    pods: Vec<serde_yaml::Value>,
+    pods: Vec<crate::yaml::Value>,
     #[serde(default, rename = "DEPENDENCIES")]
     dependencies: Vec<String>,
     /// Pods taken from a repo rather than trunk (`:git:` / `:path:` /
@@ -72,7 +72,7 @@ fn pod_base(name: &str) -> &str {
 pub fn parse_podfile_lock(path: &Path) -> Result<Vec<Dependency>> {
     let text =
         std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
-    let lock: PodLock = serde_yaml::from_str(&text)
+    let lock: PodLock = crate::yaml::from_str(&text)
         .with_context(|| format!("parsing {} as Podfile.lock", path.display()))?;
 
     let direct: HashSet<&str> = lock
@@ -87,9 +87,9 @@ pub fn parse_podfile_lock(path: &Path) -> Result<Vec<Dependency>> {
     let mut seen: HashMap<String, usize> = HashMap::new();
     for item in &lock.pods {
         let (key, children) = match item {
-            serde_yaml::Value::String(s) => (s.as_str(), Vec::new()),
-            serde_yaml::Value::Mapping(m) => {
-                let Some((serde_yaml::Value::String(k), v)) = m.iter().next() else {
+            crate::yaml::Value::String(s) => (s.as_str(), Vec::new()),
+            crate::yaml::Value::Mapping(m) => {
+                let Some((crate::yaml::Value::String(k), v)) = m.iter().next() else {
                     continue;
                 };
                 let kids = v

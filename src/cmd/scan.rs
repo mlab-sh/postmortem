@@ -178,7 +178,7 @@ fn scan_parsed(
         analyze::drop_test_iocs(f, args.allow_test_files, content_root)
     };
     raw_findings.extend(extra);
-    let applied = config.apply(raw_findings, chrono::Local::now().date_naive());
+    let applied = config.apply(raw_findings, jiff::ZonedDateTime::now().date());
     let mut findings = applied.findings;
     if applied.suppressed > 0 {
         ui.note(format!(

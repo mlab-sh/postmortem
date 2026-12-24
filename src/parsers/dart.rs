@@ -41,13 +41,13 @@ struct Package {
     version: String,
     /// A map for `hosted` / `git`, a bare string for `sdk` / `path`.
     #[serde(default)]
-    description: serde_yaml::Value,
+    description: crate::yaml::Value,
 }
 
 pub fn parse_lockfile(path: &Path) -> Result<Vec<Dependency>> {
     let text =
         std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
-    let lock: Lock = serde_yaml::from_str(&text)
+    let lock: Lock = crate::yaml::from_str(&text)
         .with_context(|| format!("parsing {} as pubspec.lock", path.display()))?;
 
     let mut out = Vec::with_capacity(lock.packages.len());

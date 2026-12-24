@@ -672,7 +672,7 @@ impl Settings {
         }
         let raw =
             std::fs::read_to_string(&p).with_context(|| format!("reading {}", p.display()))?;
-        serde_yaml::from_str(&raw).with_context(|| format!("parsing {}", p.display()))
+        crate::yaml::from_str(&raw).with_context(|| format!("parsing {}", p.display()))
     }
 
     /// [`Self::load`], but a malformed config **says so** instead of silently
@@ -716,7 +716,7 @@ impl Settings {
         // machine config. Write back the file's own network block instead.
         let mut out = self.clone();
         out.network = Self::load_file().map(|s| s.network).unwrap_or_default();
-        let yaml = serde_yaml::to_string(&out)?;
+        let yaml = crate::yaml::to_string(&out)?;
         std::fs::write(&p, format!("# postmortem configuration\n{yaml}"))?;
         restrict_perms(&p);
         Ok(())
@@ -948,7 +948,7 @@ mod tests {
     fn a_typo_in_an_endpoint_key_is_an_error_not_a_silent_default() {
         // The whole point of `deny_unknown_fields`: falling back to the public
         // registry would send internal package names to a public service.
-        let err = serde_yaml::from_str::<NetworkSettings>("endpoints:\n  npmm: https://x.test\n")
+        let err = crate::yaml::from_str::<NetworkSettings>("endpoints:\n  npmm: https://x.test\n")
             .unwrap_err()
             .to_string();
         assert!(
@@ -997,7 +997,7 @@ mod tests {
 
     #[test]
     fn ca_cert_is_a_config_key() {
-        let net: NetworkSettings = serde_yaml::from_str("ca_cert: /etc/ssl/corp.pem\n").unwrap();
+        let net: NetworkSettings = crate::yaml::from_str("ca_cert: /etc/ssl/corp.pem\n").unwrap();
         assert_eq!(net.ca_cert.as_deref(), Some(Path::new("/etc/ssl/corp.pem")));
     }
 

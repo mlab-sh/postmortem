@@ -22,19 +22,18 @@ pub mod sbt;
 pub mod swift;
 pub mod yarn;
 
-use serde_yaml::Value;
+use crate::yaml::Value;
 
 /// A YAML mapping deserialised as `(key, value)` pairs in document order.
 ///
 /// The YAML lockfile parsers (pnpm, Berry yarn) deserialise into typed structs
 /// so the fields they never read — `engines`, `cpu`, `peerDependencies`,
-/// tarball URLs, … — are skipped instead of built into a `serde_yaml::Value`
+/// tarball URLs, … — are skipped instead of built into a `crate::yaml::Value`
 /// tree. Their maps must keep document order, though: it decides the order
-/// parent edges are recorded in, and `serde_yaml::Mapping` (an index map) kept
+/// parent edges are recorded in, and `crate::yaml::Mapping` (an index map) kept
 /// it. A `BTreeMap`/`HashMap` would not, so this is a `Vec`.
 ///
-/// A duplicate key is still an error, worded as `Mapping` words it: a lockfile
-/// that states one key twice is malformed, and was reported as a parse failure.
+/// A duplicate key is an error, as in [`crate::yaml::Mapping`].
 pub(crate) struct YamlMap<V>(pub Vec<(Value, V)>);
 
 impl<'de, V: serde::Deserialize<'de>> serde::Deserialize<'de> for YamlMap<V> {
@@ -53,17 +52,7 @@ impl<'de, V: serde::Deserialize<'de>> serde::Deserialize<'de> for YamlMap<V> {
                 while let Some(kv) = m.next_entry()? {
                     out.push(kv);
                 }
-                let mut seen = std::collections::HashSet::with_capacity(out.len());
-                if let Some((k, _)) = out.iter().find(|(k, _)| !seen.insert(k)) {
-                    let with = match k {
-                        Value::Null => "with null key".to_string(),
-                        Value::Bool(b) => format!("with key `{b}`"),
-                        Value::Number(n) => format!("with key {n}"),
-                        Value::String(s) => format!("with key {s:?}"),
-                        _ => "in YAML map".to_string(),
-                    };
-                    return Err(serde::de::Error::custom(format!("duplicate entry {with}")));
-                }
+                crate::yaml::reject_duplicates(&out)?;
                 Ok(YamlMap(out))
             }
         }

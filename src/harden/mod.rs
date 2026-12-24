@@ -122,8 +122,9 @@ impl Control {
 
 /// Every control in the embedded bundle, in file order.
 pub fn controls() -> Vec<Control> {
-    serde_yaml::Deserializer::from_str(BUNDLE)
-        .map(|doc| Control::deserialize(doc).expect("embedded CIRSEC bundle is valid"))
+    crate::yaml::documents(BUNDLE)
+        .into_iter()
+        .map(|doc| doc.expect("embedded CIRSEC bundle is valid"))
         .collect()
 }
 
@@ -226,7 +227,7 @@ pub struct Ctx<'a> {
     pub online: Option<&'a HashMap<DepRef, crate::resolve::Resolution>>,
     /// `--vulns` results; `None` when no scan ran.
     pub vulns: Option<&'a [crate::vuln::VulnPackage]>,
-    pub today: chrono::NaiveDate,
+    pub today: jiff::civil::Date,
 }
 
 impl Ctx<'_> {
@@ -256,7 +257,7 @@ pub fn evaluate<'a>(controls: &'a [Control], ctx: &Ctx) -> Vec<Row<'a>> {
             let waiver = ctx.cfg.waive.iter().find(|w| w.control == c.id).filter(|w| {
                 w.expires
                     .as_deref()
-                    .and_then(|e| chrono::NaiveDate::parse_from_str(e, "%Y-%m-%d").ok())
+                    .and_then(|e| jiff::civil::Date::strptime("%Y-%m-%d", e).ok())
                     .is_none_or(|e| e >= ctx.today)
             });
             let out = match waiver {

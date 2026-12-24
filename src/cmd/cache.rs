@@ -134,7 +134,7 @@ fn render_cache_info(stats: &cache::CacheStats) {
 
 /// A coarse "how long ago" label for a unix timestamp.
 fn age_label(secs: u64) -> String {
-    let now = chrono::Utc::now().timestamp().max(0) as u64;
+    let now = jiff::Timestamp::now().as_second().max(0) as u64;
     let d = now.saturating_sub(secs);
     match d {
         0..=59 => "just now".into(),

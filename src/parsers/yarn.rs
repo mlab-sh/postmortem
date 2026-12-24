@@ -11,7 +11,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 use serde::Deserialize;
-use serde_yaml::Value;
+use crate::yaml::Value;
 
 use super::YamlMap;
 
@@ -244,8 +244,8 @@ struct BerryEntry {
 
 fn parse_berry(text: &str) -> Result<Vec<Entry>> {
     // Document order is kept (`YamlMap`): a descriptor claimed by two entries
-    // resolves to the later one, as it did through `serde_yaml::Mapping`.
-    let map: YamlMap<Option<BerryEntry>> = serde_yaml::from_str(text)?;
+    // resolves to the later one, as it did through `crate::yaml::Mapping`.
+    let map: YamlMap<Option<BerryEntry>> = crate::yaml::from_str(text)?;
     let mut entries = Vec::new();
     for (k, v) in &map.0 {
         let Some(key) = k.as_str() else { continue };

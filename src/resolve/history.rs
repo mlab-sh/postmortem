@@ -101,9 +101,7 @@ pub(super) fn newborn_age_days(first_release_ts: Option<i64>, now: i64, window_d
 
 /// RFC3339 (GitHub timestamps) → unix seconds.
 pub(super) fn parse_ts(s: &str) -> Option<i64> {
-    chrono::DateTime::parse_from_rfc3339(s)
-        .ok()
-        .map(|d| d.timestamp())
+    s.parse::<jiff::Timestamp>().ok().map(|d| d.as_second())
 }
 
 /// Derive provenance anomalies for `version` from an npm packument. Compares the

@@ -102,7 +102,7 @@ pub(crate) fn run_harden(args: cli::HardenArgs) -> Result<()> {
         deps: &deps,
         online: resolutions.as_ref(),
         vulns: vulns.as_deref(),
-        today: chrono::Local::now().date_naive(),
+        today: jiff::ZonedDateTime::now().date(),
     };
     let rows = harden::evaluate(&controls, &ctx);
     let label = args.path.display().to_string();

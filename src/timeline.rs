@@ -272,9 +272,7 @@ pub fn build(doc: &NpmPackument, package: &str, installed: Option<&str>) -> Time
 }
 
 fn parse_ts(s: &str) -> Option<i64> {
-    chrono::DateTime::parse_from_rfc3339(s)
-        .ok()
-        .map(|d| d.timestamp())
+    s.parse::<jiff::Timestamp>().ok().map(|d| d.as_second())
 }
 
 /// Do two repository URLs point at the same place?
@@ -432,9 +430,9 @@ fn summary(t: &Timeline, notable: usize) -> String {
 }
 
 fn fmt_date(ts: i64) -> String {
-    chrono::DateTime::from_timestamp(ts, 0)
-        .map(|d| d.format("%Y-%m-%d").to_string())
-        .unwrap_or_else(|| "?".into())
+    jiff::Timestamp::from_second(ts)
+        .map(|d| d.strftime("%Y-%m-%d").to_string())
+        .unwrap_or_else(|_| "?".into())
 }
 
 /// The `timeline --json` document.

@@ -186,7 +186,7 @@ impl Resolver {
             tokens,
             endpoints: net.endpoints.clone(),
             thresholds,
-            now: chrono::Utc::now().timestamp(),
+            now: jiff::Timestamp::now().as_second(),
             languages: false,
             want_licenses: false,
         }
@@ -369,7 +369,7 @@ impl Resolver {
             }
             // Release-age cooldown + newborn: both time-relative, so computed
             // here against the current clock (never cached — see VersionMeta).
-            let now = chrono::Utc::now().timestamp();
+            let now = jiff::Timestamp::now().as_second();
             if let Some(h) = fresh_age_hours(meta.published_ts, now, self.thresholds.fresh_hours) {
                 signals.push(RiskSignal::FreshRelease(h));
             }
@@ -533,7 +533,7 @@ impl Resolver {
         let Some(config) = text(format!("{base}/config.yml"))? else {
             return Ok(CachedRepo::default());
         };
-        let config: serde_yaml::Value = serde_yaml::from_str(&config).unwrap_or_default();
+        let config: crate::yaml::Value = crate::yaml::from_str(&config).unwrap_or_default();
         // master keeps only recent versions: an older pin falls back to the
         // folder of its major line, then to the newest recipe. The repo does
         // not change between versions; the license rarely does.
@@ -571,16 +571,16 @@ impl Resolver {
         if repo.is_none()
             && let Some(data) = text(format!("{base}/{folder}/conandata.yml"))?
         {
-            let data: serde_yaml::Value = serde_yaml::from_str(&data).unwrap_or_default();
+            let data: crate::yaml::Value = crate::yaml::from_str(&data).unwrap_or_default();
             // `sources` nests per version, and sometimes per OS and arch, with
             // `url` a string or a list: every url under it is a candidate.
-            fn urls<'a>(v: &'a serde_yaml::Value, under_url: bool, out: &mut Vec<&'a str>) {
+            fn urls<'a>(v: &'a crate::yaml::Value, under_url: bool, out: &mut Vec<&'a str>) {
                 match v {
-                    serde_yaml::Value::String(s) if under_url => out.push(s),
-                    serde_yaml::Value::Sequence(items) => {
+                    crate::yaml::Value::String(s) if under_url => out.push(s),
+                    crate::yaml::Value::Sequence(items) => {
                         items.iter().for_each(|i| urls(i, under_url, out))
                     }
-                    serde_yaml::Value::Mapping(m) => m
+                    crate::yaml::Value::Mapping(m) => m
                         .iter()
                         .for_each(|(k, v)| urls(v, under_url || k.as_str() == Some("url"), out)),
                     _ => {}

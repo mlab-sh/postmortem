@@ -281,7 +281,7 @@ fn run_system_gate(args: &cli::SystemArgs, forest: &tree::Tree) {
         std::process::exit(2);
     }
 
-    let today = chrono::Local::now().date_naive();
+    let today = jiff::ZonedDateTime::now().date();
     let outcome = gate::evaluate(&policy, forest, today, None);
     gate::report(&outcome, &policy);
     std::process::exit(if outcome.tripped() { 1 } else { 0 });

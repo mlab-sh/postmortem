@@ -46,23 +46,23 @@ pub fn declared(manifest: &Path) -> HashMap<String, bool> {
         *e &= dev; // shipped by any stanza: shipped
     };
     if manifest.extension().and_then(|e| e.to_str()) == Some("yaml") {
-        let Ok(v) = serde_yaml::from_str::<serde_yaml::Value>(&src) else {
+        let Ok(v) = crate::yaml::from_str::<crate::yaml::Value>(&src) else {
             return out;
         };
-        let names = |deps: Option<&serde_yaml::Value>| -> Vec<String> {
+        let names = |deps: Option<&crate::yaml::Value>| -> Vec<String> {
             match deps {
-                Some(serde_yaml::Value::Sequence(s)) => s
+                Some(crate::yaml::Value::Sequence(s)) => s
                     .iter()
                     .filter_map(|d| d.as_str())
                     .filter_map(|d| d.split_whitespace().next())
                     .map(String::from)
                     .collect(),
-                Some(serde_yaml::Value::Mapping(m)) => m
+                Some(crate::yaml::Value::Mapping(m)) => m
                     .keys()
                     .filter_map(|k| k.as_str())
                     .map(String::from)
                     .collect(),
-                Some(serde_yaml::Value::String(d)) => d
+                Some(crate::yaml::Value::String(d)) => d
                     .split(',')
                     .filter_map(|x| x.split_whitespace().next())
                     .map(String::from)
@@ -83,7 +83,7 @@ pub fn declared(manifest: &Path) -> HashMap<String, bool> {
             ("tests", true),
             ("benchmarks", true),
         ] {
-            if let Some(serde_yaml::Value::Mapping(m)) = v.get(section) {
+            if let Some(crate::yaml::Value::Mapping(m)) = v.get(section) {
                 for comp in m.values() {
                     for n in names(comp.get("dependencies")) {
                         add(&n, dev);
@@ -164,7 +164,7 @@ pub fn parse(manifest: Option<&Path>, lockfile: Option<&Path>) -> Result<Vec<Dep
         let text =
             std::fs::read_to_string(lock).with_context(|| format!("reading {}", lock.display()))?;
         if lock.file_name().is_some_and(|n| n == "stack.yaml.lock") {
-            let v: serde_yaml::Value = serde_yaml::from_str(&text)
+            let v: crate::yaml::Value = crate::yaml::from_str(&text)
                 .with_context(|| format!("parsing {} as stack.yaml.lock", lock.display()))?;
             for p in v
                 .get("packages")

@@ -12,7 +12,7 @@ use std::path::PathBuf;
 /// `postmortem audit <path>` — unify the static scan, dependency inventory, and
 /// (opt-in) online reputation + known vulns into one graded verdict.
 pub(crate) fn run_audit(args: cli::AuditArgs) -> Result<()> {
-    let started = chrono::Utc::now();
+    let started = jiff::Timestamp::now();
     let ui = ui::Ui::new(!args.no_progress);
     // `content_root` is where the code being analyzed lives; `config_root` is
     // where this project's own policy is read from. They are the same directory
@@ -62,7 +62,7 @@ pub(crate) fn run_audit(args: cli::AuditArgs) -> Result<()> {
         // What the image declares about itself is judged by the same policy as
         // the code inside it.
         let f = [f, declared].concat();
-        let applied = cfg.apply(f, chrono::Local::now().date_naive());
+        let applied = cfg.apply(f, jiff::ZonedDateTime::now().date());
         for e in &applied.expired {
             eprintln!("warn: ignore rule no longer applies — {e}");
         }
@@ -156,7 +156,7 @@ pub(crate) fn run_audit(args: cli::AuditArgs) -> Result<()> {
     }
 
     // The CI gate, sharing `tree`'s policy: the `[gate]` table plus CLI flags.
-    let today = chrono::Local::now().date_naive();
+    let today = jiff::ZonedDateTime::now().date();
     let policy = build_gate_policy(
         load_gate_config(&config_root, args.config.as_deref()),
         args.max_risk,
@@ -216,8 +216,8 @@ pub(crate) fn run_audit(args: cli::AuditArgs) -> Result<()> {
         let plan = fix::plan(&deps, &forest.vulnerabilities);
         let out = report::gitlab::render_tree(
             &forest,
-            &started.to_rfc3339(),
-            &chrono::Utc::now().to_rfc3339(),
+            &report::gitlab::time(started),
+            &report::gitlab::time(jiff::Timestamp::now()),
             Some(&plan),
         )?;
         cli::OutputTarget::emit(

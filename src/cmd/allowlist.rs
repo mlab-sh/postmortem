@@ -23,7 +23,7 @@ pub(crate) fn run_allowlist(args: cli::AllowlistArgs) -> Result<()> {
         Some(p) => config::Config::load(p)?,
         None => config::Config::default(),
     };
-    let today = chrono::Local::now().date_naive();
+    let today = jiff::ZonedDateTime::now().date();
     let mut items = config::suppressions(&cfg, today);
     // npm's script approvals live in package.json, not in postmortem.conf, but
     // they suppress the same way — omitting them would understate what the

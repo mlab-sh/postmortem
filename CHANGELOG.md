@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`serde_yaml` and `chrono` are gone.** YAML is read by `serde-saphyr` and
+  dates by `jiff`: `serde_yaml` is unmaintained and wraps an unsafe C-derived
+  parser, which here read untrusted lockfiles. Unused `thiserror` is dropped.
 - **Dependency code that was not read is no longer "clean".** `scan` and
   `audit` raise a `code_not_scanned` diagnostic for each ecosystem whose
   packages are not installed, or that postmortem cannot analyze. `audit` then
@@ -42,6 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `--gitlab` timestamps carried a fraction and a UTC offset, which GitLab's
+  report schema rejects.
 - `scan --webhook` and `tree --webhook` sent nothing; the JSON report is now
   delivered, and a failed delivery exits 2. `tree --html`, `--sarif` and
   `--gitlab` still write their file next to a webhook.

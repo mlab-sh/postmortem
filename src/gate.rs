@@ -13,7 +13,7 @@
 use std::collections::{HashMap, HashSet};
 
 use anyhow::{Context, Result};
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use serde::Deserialize;
 
 use crate::model::Severity;
@@ -229,7 +229,7 @@ fn spec_matches(pattern: &str, name: &str, version: &str) -> bool {
 pub fn evaluate(
     policy: &Policy,
     tree: &Tree,
-    today: NaiveDate,
+    today: Date,
     baseline: Option<&Baseline>,
 ) -> Outcome {
     // Partition the allowlist into still-effective patterns and expired ones.
@@ -457,8 +457,8 @@ mod tests {
     use crate::tree::{Node, Stats, Tree};
     use crate::vuln::{Vuln, VulnPackage};
 
-    fn today() -> NaiveDate {
-        NaiveDate::from_ymd_opt(2026, 8, 4).unwrap()
+    fn today() -> Date {
+        jiff::civil::date(2026, 8, 4)
     }
 
     fn node(name: &str, sev: Option<Severity>, risk: u8, dep: u8) -> Node {

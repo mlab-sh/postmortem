@@ -1472,7 +1472,7 @@ pub fn default_named(stem: &str, ext: &str) -> PathBuf {
     // No `:` in the stamp: it is illegal in a Windows filename (drive and
     // alternate-data-stream separator), and a default output path is exactly
     // where that bites. One format on every platform, so the docs stay honest.
-    let stamp = chrono::Local::now().format("%m.%d.%Y-%H.%M");
+    let stamp = jiff::ZonedDateTime::now().strftime("%m.%d.%Y-%H.%M");
     PathBuf::from(format!("postmortem-{stem}-[{stamp}].{ext}"))
 }
 
