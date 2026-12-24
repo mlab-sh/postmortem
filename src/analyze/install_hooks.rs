@@ -635,7 +635,8 @@ mod tests {
         let mut f = Vec::new();
         scan_gems(&[&d], &mut f);
         assert_eq!(f.len(), 1, "{f:?}");
-        assert!(f[0].location.as_deref().unwrap().contains("ext/evil/"));
+        let at = f[0].location.as_deref().unwrap().replace('\\', "/");
+        assert!(at.contains("ext/evil/"), "{at}");
     }
 
     #[test]
