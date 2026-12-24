@@ -58,10 +58,11 @@ mod osv_release {
 
 pub(crate) fn run_tree(args: cli::TreeArgs) -> Result<()> {
     let started = chrono::Utc::now();
-    let machine = args.json || args.sarif || args.html || args.gitlab;
+    let machine =
+        args.json || args.sarif || args.html || args.gitlab || args.webhook.is_some();
     if args.paths.len() > 1 && machine && !args.allow_multiple {
         anyhow::bail!(
-            "machine formats (--json/--sarif/--html/--gitlab) support a single target; got {}. \
+            "machine formats (--json/--sarif/--html/--gitlab/--webhook) support a single target; got {}. \
              Pass --allow-multiple to emit them all — note the shape changes: \
              --json becomes an array of trees, --sarif one runs[] entry per target, \
              and --html one page per target concatenated.",
@@ -412,7 +413,10 @@ pub(crate) fn run_tree(args: cli::TreeArgs) -> Result<()> {
             "tree",
             &out,
         )?;
-        } else if args.html {
+        }
+        // The webhook only ever carries the JSON: a file asked for next to it
+        // is still written.
+        if args.html {
             // One document per target: HTML has no multi-run container the way
             // SARIF does, so several targets are concatenated as separate pages.
             let out = machine_trees
@@ -434,14 +438,8 @@ pub(crate) fn run_tree(args: cli::TreeArgs) -> Result<()> {
                 &chrono::Utc::now().to_rfc3339(),
                 Some(&plan),
             )?;
-            cli::OutputTarget::emit(
-            args.json,
-            args.webhook.as_deref(),
-            args.output.as_deref(),
-            "tree",
-            &out,
-        )?;
-        } else {
+            cli::OutputTarget::resolve_named(args.output.as_deref(), "tree", "json").write(&out)?;
+        } else if args.sarif {
             let out = match args.allow_multiple {
                 true => report::sarif::render_trees(&machine_trees)?,
                 false => report::sarif::render_tree(&machine_trees[0])?,

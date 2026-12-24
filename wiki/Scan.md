@@ -8,7 +8,7 @@ postmortem scan <paths>... [options]
 ```
 
 Multiple paths are scanned in sequence. Machine formats (`--json` / `--html` /
-`--sarif`) require a single path.
+`--sarif` / `--webhook`) require a single path.
 
 ## What it looks for
 
@@ -48,6 +48,7 @@ When only some packages are missing (often builds for another platform), an
 | Flag | Description |
 | --- | --- |
 | `--json` / `--html` / `--sarif` | Emit a machine format instead of the terminal view. SARIF feeds GitHub Code Scanning. |
+| `--webhook <URL>` | POST the JSON report to a collector instead of printing it - see [Configuration](Configuration). With `--html` or `--sarif`, that file is written too. |
 | `-o, --output <FILE>` | Write to a file (`-` forces stdout). Defaults to `postmortem-report-[date].<ext>`. |
 | `--severity <SEV>` | Minimum severity that trips a non-zero exit (CI gate). Default: `high`. |
 | `--baseline <FILE>` | Report, and gate on, only the findings absent from a prior `scan --json`. See [Only new findings](#only-new-findings). |

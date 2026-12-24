@@ -11,9 +11,11 @@ use std::path::{Path, PathBuf};
 /// supported ecosystem was found at any path, 1 if any scan tripped the severity
 /// gate, else 0.
 pub(crate) fn run_scan(args: cli::ScanArgs) -> Result<()> {
-    if args.paths.len() > 1 && !matches!(args.format(), cli::Format::Terminal) {
+    if args.paths.len() > 1
+        && (args.webhook.is_some() || !matches!(args.format(), cli::Format::Terminal))
+    {
         anyhow::bail!(
-            "machine formats (--json/--html/--sarif) support a single path; got {}",
+            "machine formats (--json/--html/--sarif/--webhook) support a single path; got {}",
             args.paths.len()
         );
     }
@@ -215,6 +217,8 @@ fn scan_parsed(
         findings,
     };
     match args.format() {
+        // The webhook replaces the terminal report, as in every other command.
+        cli::Format::Terminal if args.webhook.is_some() => {}
         cli::Format::Terminal => {
             report::terminal::render(&report, !args.no_deps, args.details);
             let (mood, msg) = scan_verdict(&report, args.skip_analyze, known);
@@ -232,6 +236,10 @@ fn scan_parsed(
             let out = report::sarif::render(&report)?;
             cli::OutputTarget::resolve(args.output.as_deref(), "sarif").write(&out)?;
         }
+    }
+
+    if args.webhook.is_some() {
+        crate::webhook::deliver_opt(args.webhook.as_deref(), &report::json::render(&report)?)?;
     }
 
     let gate_tripped = report.findings.iter().any(|f| f.severity >= args.severity);

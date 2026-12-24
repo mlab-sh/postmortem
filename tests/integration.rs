@@ -772,6 +772,44 @@ fn sarif_output_is_well_formed() {
     }
 }
 
+/// `scan` and `tree` accepted `--webhook` and ignored it: they must deliver what `--json`
+/// writes, print nothing, keep the gate's exit code, and fail if undelivered.
+#[test]
+fn webhook_delivers_the_json_report() {
+    let stub = stub_advisory_api("{}");
+    let home = tmp_home("webhook");
+    let with = |cmd: &str, extra: &[&str]| {
+        Command::new(bin())
+            .arg(cmd)
+            .arg(fixture("malicious-node"))
+            .args(extra)
+            .env("HOME", &home)
+            .output()
+            .expect("postmortem binary did not run")
+    };
+    for (cmd, code) in [("scan", 1), ("tree", 0)] {
+        let json = with(cmd, &["--json", "-o", "-"]).stdout;
+        let out = with(cmd, &["--webhook", &stub.base]);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        // The printed report has a trailing newline.
+        let sent = format!("webhook: delivered {} bytes", json.len() - 1);
+        assert!(stderr.contains(&sent), "{cmd}: want {sent:?}, got: {stderr}");
+        assert!(out.stdout.is_empty(), "{cmd}");
+        assert_eq!(out.status.code(), Some(code), "{cmd}: the gate is unchanged");
+
+        let html = with(cmd, &["--html", "-o", "-", "--webhook", &stub.base]);
+        assert!(html.stdout.starts_with(b"<!doctype html>"), "{cmd}");
+        assert!(String::from_utf8_lossy(&html.stderr).contains(&sent), "{cmd}");
+    }
+
+    let gone = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", gone.local_addr().unwrap());
+    drop(gone);
+    for cmd in ["scan", "tree"] {
+        assert_eq!(with(cmd, &["--webhook", &url]).status.code(), Some(2), "{cmd}");
+    }
+}
+
 /// A baseline silences what it holds, in the report and in the gate, and says so.
 #[test]
 fn scan_baseline_reports_only_new_findings() {

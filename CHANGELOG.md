@@ -37,6 +37,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `scan --webhook` and `tree --webhook` sent nothing; the JSON report is now
+  delivered, and a failed delivery exits 2. `tree --html`, `--sarif` and
+  `--gitlab` still write their file next to a webhook.
 - `--sarif` left out the diagnostics that the documentation promised. `scan` and
   `tree` now write them as tool notifications, which open no alert.
 - `scan` with several paths exited 0 when one did not exist; it exits 2, as
